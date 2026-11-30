@@ -544,21 +544,77 @@ function writeSheet_(rows) {
 
 /** The panel is only to look at: if it fails, the mails still go. */
 function panelSafe_(rows) {
+  var brevo = null;
   try {
-    writePanel_(rows);
+    var events = brevoEventsToday_();
+    if (events) brevo = brevoStatus_(events);
+  } catch (e) {
+    Logger.log('Brevo (estado de los mails): ' + e);
+  }
+  try {
+    writePanel_(rows, brevo);
   } catch (e) {
     Logger.log('Panel: ' + e);
   }
+  try {
+    if (brevo) alertBrevoProblems_(brevo);
+  } catch (e) {
+    Logger.log('Aviso de rebotes: ' + e);
+  }
+}
+
+var BREVO_EVENTS_URL = 'https://api.brevo.com/v3/smtp/statistics/events';
+var BREVO_ALERTED_PREFIX = 'BREVO_AVISADOS_'; // Script Property per day: rebotes/spam ya avisados
+
+/** Today's events of the transactional mails in Brevo (sent, delivered, opened, bounced…), or null without Brevo. */
+function brevoEventsToday_() {
+  var key = brevoKey_();
+  if (!key) return null;
+  var today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
+  var all = [];
+  for (var page = 0; page < 5; page++) {
+    var url = BREVO_EVENTS_URL + '?startDate=' + today + '&endDate=' + today + '&limit=2500&offset=' + all.length + '&sort=desc';
+    var res = UrlFetchApp.fetch(url, { headers: { 'api-key': key, accept: 'application/json' }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Brevo respondió ' + res.getResponseCode());
+    var events = (JSON.parse(res.getContentText() || '{}').events) || [];
+    all = all.concat(events);
+    if (events.length < 2500) break;
+  }
+  return all;
+}
+
+/** Mails the admins about new hard bounces / spam reports of today (once per address and day). */
+function alertBrevoProblems_(brevo) {
+  if (!brevo.problems.length) return;
+  var props = PropertiesService.getScriptProperties();
+  var key = todayKey_(BREVO_ALERTED_PREFIX);
+  var done = {};
+  try {
+    done = JSON.parse(props.getProperty(key) || '{}') || {};
+  } catch (e) {
+    done = {};
+  }
+  var fresh = brevo.problems.filter(function (p) { return !done[p.email + '|' + p.label]; });
+  if (!fresh.length) return;
+  var mail = buildBrevoAlert_(fresh);
+  var m = { to: alertRecipients_().join(','), subject: mail.subject, body: mail.text, htmlBody: mail.html, name: 'FIUBI' };
+  try {
+    deliverMail_(m);
+  } catch (e) {
+    MailApp.sendEmail(m);
+  }
+  fresh.forEach(function (p) { done[p.email + '|' + p.label] = true; });
+  props.setProperty(key, JSON.stringify(done));
 }
 
 /** The "Panel" tab: mails per day against the daily limit (see panelValues_). Only to look at. */
-function writePanel_(rows) {
+function writePanel_(rows, brevo) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(PANEL_NAME) || ss.insertSheet(PANEL_NAME);
   var today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
   var capacity = brevoKey_() ? BREVO_DAILY_LIMIT : GMAIL_DAILY_LIMIT;
   var hour = Number(Utilities.formatDate(new Date(), TIME_ZONE, 'H'));
-  var panel = panelValues_(rows, today, capacity, mailQuota_(), loadFailures_(), hour);
+  var panel = panelValues_(rows, today, capacity, mailQuota_(), loadFailures_(), hour, brevo);
   var width = 7;
   var values = panel.lines.map(function (line) {
     var out = line.slice(0, width);
@@ -679,7 +735,7 @@ function lastSendDay_(enrollTo) {
  * before their turn are lost. Today uses what is left of today's quota. Returns the lines and which
  * ones to paint (0-based).
  */
-function panelValues_(rows, today, capacity, leftToday, failures, hour) {
+function panelValues_(rows, today, capacity, leftToday, failures, hour, brevo) {
   failures = failures || {};
   var lines = [];
   var bold = [];
@@ -753,17 +809,21 @@ function panelValues_(rows, today, capacity, leftToday, failures, hour) {
   bold.push(lines.length - 1);
   lines.push([]);
 
-  var todays = todayMails_(rows, today, leftToday, failures, hour);
+  var todays = todayMails_(rows, today, leftToday, failures, hour, brevo);
   var failedToday = todays.filter(function (t) { return /^Falló/.test(t[4]); }).length;
   lines.push(['Mails de hoy', todays.length ? todays.length + (failedToday ? ' (' + failedToday + ' con error)' : '') : 'ninguno']);
   bold.push(lines.length - 1);
   if (failedToday) warn.push(lines.length - 1);
+  if (brevo) {
+    lines.push(['Brevo hoy', brevo.summary]);
+    if (brevo.problems.length) warn.push(lines.length - 1);
+  }
   if (todays.length) {
-    lines.push(['Materia', 'Mesa', 'Examen', 'Para', 'Estado']);
+    lines.push(['Materia', 'Mesa', 'Examen', 'Para', 'Estado', brevo ? '¿Llegó?' : '']);
     bold.push(lines.length - 1);
     todays.forEach(function (t) {
       lines.push(t);
-      if (/^(Falló|Sin cupo|Mail inválido)/.test(t[4])) warn.push(lines.length - 1);
+      if (/^(Falló|Sin cupo|Mail inválido)/.test(t[4]) || /^(Rebotó|Spam|Bloqueado)/.test(t[5] || '')) warn.push(lines.length - 1);
       else if (/^Enviado/.test(t[4])) ok.push(lines.length - 1);
     });
   }
@@ -798,7 +858,7 @@ function panelValues_(rows, today, capacity, leftToday, failures, hour) {
  * The mails of today for the panel: sent today, failed, or still to go (their day is today, or
  * earlier and still within the enrollment). One line each: materia, mesa, exam day, to, state.
  */
-function todayMails_(rows, today, leftToday, failures, hour) {
+function todayMails_(rows, today, leftToday, failures, hour, brevo) {
   var out = [];
   rows.forEach(function (r) {
     var sentToday = r.sent_at && String(r.sent_at).slice(0, 10) === today;
@@ -812,9 +872,77 @@ function todayMails_(rows, today, leftToday, failures, hour) {
     else if (hour !== undefined && hour < SEND_FROM_HOUR) state = 'Sale a las ' + SEND_FROM_HOUR + ':00';
     else if (leftToday < 1) state = 'Sin cupo hoy: sale mañana';
     else state = 'Pendiente: sale en la próxima corrida';
-    out.push([r.subject_name, tableLabel_(r), r.exam_date ? longDay_(r.exam_date) : '', r.email || '', state]);
+    var arrived = brevo && sentToday ? brevo.byEmail[String(r.email || '').toLowerCase()] || 'Sin datos todavía' : '';
+    out.push([r.subject_name, tableLabel_(r), r.exam_date ? longDay_(r.exam_date) : '', r.email || '', state, arrived]);
   });
   return out;
+}
+
+/** Brevo event name ("hardBounces", "hard_bounce", "Opened"…) → a comparable key. */
+function brevoEventKey_(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+var BREVO_LABELS_ = [
+  // [what Brevo reports, label in the panel, is a problem to alert]
+  [['spam', 'complaint'], 'Spam: lo marcó como spam', true],
+  [['hardbounces', 'hardbounce', 'invalid', 'invalidemail'], 'Rebotó: la dirección no existe', true],
+  [['blocked', 'error'], 'Bloqueado por Brevo', true],
+  [['opened', 'uniqueopened', 'clicks', 'click', 'loadedbyproxy', 'proxyopen'], 'Abierto', false],
+  [['delivered'], 'Entregado', false],
+  [['softbounces', 'softbounce', 'deferred'], 'Demorado (Brevo reintenta)', false],
+  [['requests', 'request', 'sent'], 'Enviado, esperando entrega', false],
+];
+
+/**
+ * Today's Brevo events → what happened to each address (the most telling event wins), a one-line
+ * summary and the problems to alert. Pure: tested in the repo.
+ */
+function brevoStatus_(events) {
+  var seen = {};
+  var counts = { sent: {}, delivered: {}, opened: {}, bounced: {}, spam: {} };
+  events.forEach(function (e) {
+    var email = String(e.email || '').toLowerCase();
+    if (!email) return;
+    var k = brevoEventKey_(e.event);
+    (seen[email] = seen[email] || {})[k] = e.reason || true;
+    if (['requests', 'request', 'sent'].indexOf(k) >= 0) counts.sent[email] = 1;
+    if (k === 'delivered') counts.delivered[email] = 1;
+    if (['opened', 'uniqueopened', 'clicks', 'click', 'loadedbyproxy', 'proxyopen'].indexOf(k) >= 0) counts.opened[email] = 1;
+    if (['hardbounces', 'hardbounce', 'invalid', 'invalidemail', 'blocked', 'error'].indexOf(k) >= 0) counts.bounced[email] = 1;
+    if (['spam', 'complaint'].indexOf(k) >= 0) counts.spam[email] = 1;
+  });
+  var byEmail = {};
+  var problems = [];
+  Object.keys(seen).forEach(function (email) {
+    for (var i = 0; i < BREVO_LABELS_.length; i++) {
+      var hit = BREVO_LABELS_[i][0].filter(function (k) { return seen[email][k]; })[0];
+      if (!hit) continue;
+      byEmail[email] = BREVO_LABELS_[i][1];
+      if (BREVO_LABELS_[i][2]) {
+        var reason = seen[email][hit];
+        problems.push({ email: email, label: BREVO_LABELS_[i][1], reason: typeof reason === 'string' ? reason : '' });
+      }
+      break;
+    }
+  });
+  var n = function (o) { return Object.keys(o).length; };
+  var parts = [n(counts.sent) + ' enviados', n(counts.delivered) + ' entregados', n(counts.opened) + ' abiertos'];
+  if (n(counts.bounced)) parts.push(n(counts.bounced) + ' rebotaron');
+  if (n(counts.spam)) parts.push(n(counts.spam) + ' como spam');
+  return { byEmail: byEmail, problems: problems, summary: events.length ? parts.join(' · ') : 'Todavía no salió ningún mail hoy' };
+}
+
+/** The alert to the admins about bounces and spam reports. */
+function buildBrevoAlert_(problems) {
+  var subject = 'FIUBI · Recordarme: ' + (problems.length === 1 ? '1 mail no llegó' : problems.length + ' mails no llegaron');
+  var lines = problems.map(function (p) { return p.email + ': ' + p.label + (p.reason ? ' (' + p.reason + ')' : ''); });
+  var intro = 'Brevo informó estos problemas con mails de hoy. Si la dirección está mal escrita (por ejemplo en «otro mail»), el alumno la puede corregir en Recordarme.';
+  var text = [intro, ''].concat(lines.map(function (l) { return '- ' + l; })).concat(['', 'El detalle está en la pestaña Panel de la planilla.']).join('\n');
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2537"><p>' + escape_(intro) + '</p><ul>' +
+    lines.map(function (l) { return '<li>' + escape_(l) + '</li>'; }).join('') +
+    '</ul><p style="color:#5b6275">El detalle está en la pestaña Panel de la planilla.</p></div>';
+  return { subject: subject, text: text, html: html };
 }
 
 /** The alert to the admins: mails that failed today (first time) and/or the daily limit spent. */
