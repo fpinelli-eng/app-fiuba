@@ -23,6 +23,8 @@ interface CodeGs {
   firstName_(name: string | null): string;
   dueRows_(rows: Row[]): Row[];
   sheetValues_(rows: Row[]): string[][];
+  brevoStatus_(events: Record<string, string>[]): { byEmail: Record<string, string>; problems: { email: string; label: string; reason: string }[]; summary: string };
+  buildBrevoAlert_(problems: { email: string; label: string; reason: string }[]): Mail;
   examsDispatchDue_(hour: number, today: string, lastDay: string | null): boolean;
   buildSendAlert_(failed: { row: Row; error: string }[], noQuota: number): Mail;
   panelValues_(rows: Row[], today: string, capacity: number, leftToday: number, failures?: Record<string, { error: string; at: string }>, hour?: number): { lines: (string | number)[][]; bold: number[]; warn: number[]; ok: number[] };
@@ -590,5 +592,53 @@ describe("examsDispatchDue_ (exam dates started from the sheet)", () => {
     expect(gs.examsDispatchDue_(6, "2026-11-21", null)).toBe(true);
     expect(gs.examsDispatchDue_(9, "2026-11-21", "2026-11-20")).toBe(true);
     expect(gs.examsDispatchDue_(9, "2026-11-21", "2026-11-21")).toBe(false);
+  });
+});
+
+describe("brevoStatus_ (what Brevo says about today's mails)", () => {
+  const events = [
+    { email: "Ana@fi.uba.ar", event: "requests" },
+    { email: "ana@fi.uba.ar", event: "delivered" },
+    { email: "ana@fi.uba.ar", event: "opened" },
+    { email: "beto@fi.uba.ar", event: "requests" },
+    { email: "beto@fi.uba.ar", event: "delivered" },
+    { email: "malo@gmial.com", event: "requests" },
+    { email: "malo@gmial.com", event: "hardBounces", reason: "550 no such user" },
+    { email: "eva@fi.uba.ar", event: "requests" },
+    { email: "eva@fi.uba.ar", event: "softBounces" },
+    { email: "eva@fi.uba.ar", event: "delivered" },
+    { email: "zoe@fi.uba.ar", event: "requests" },
+  ];
+
+  it("keeps the most telling event per address", () => {
+    const st = gs.brevoStatus_(events);
+    expect(st.byEmail["ana@fi.uba.ar"]).toBe("Abierto");
+    expect(st.byEmail["beto@fi.uba.ar"]).toBe("Entregado");
+    expect(st.byEmail["malo@gmial.com"]).toMatch(/^Rebotó/);
+    expect(st.byEmail["eva@fi.uba.ar"]).toBe("Entregado");
+    expect(st.byEmail["zoe@fi.uba.ar"]).toMatch(/^Enviado/);
+  });
+
+  it("summarises the day and lists only real problems", () => {
+    const st = gs.brevoStatus_(events);
+    expect(st.summary).toBe("5 enviados · 3 entregados · 1 abiertos · 1 rebotaron");
+    expect(st.problems).toEqual([{ email: "malo@gmial.com", label: "Rebotó: la dirección no existe", reason: "550 no such user" }]);
+    expect(gs.brevoStatus_([]).summary).toBe("Todavía no salió ningún mail hoy");
+  });
+
+  it("spam wins and goes to the alert", () => {
+    const st = gs.brevoStatus_([{ email: "x@fi.uba.ar", event: "delivered" }, { email: "x@fi.uba.ar", event: "spam" }]);
+    expect(st.byEmail["x@fi.uba.ar"]).toMatch(/^Spam/);
+    const mail = gs.buildBrevoAlert_(st.problems);
+    expect(mail.subject).toBe("FIUBI · Recordarme: 1 mail no llegó");
+    expect(mail.text).toContain("x@fi.uba.ar: Spam");
+  });
+
+  it("shows it in the panel next to today's mails", () => {
+    const brevo = gs.brevoStatus_([{ email: "a@fi.uba.ar", event: "delivered" }]);
+    const rows = [row({ reminder_id: 1, email: "a@fi.uba.ar", sent_at: "2026-11-30 08:04" })];
+    const { lines } = (gs as unknown as { panelValues_: (...a: unknown[]) => { lines: (string | number)[][] } }).panelValues_(rows, "2026-11-30", 290, 289, {}, 10, brevo);
+    expect(lines.find((l) => l[0] === "Brevo hoy")?.[1]).toBe("0 enviados · 1 entregados · 0 abiertos");
+    expect(lines.find((l) => l[3] === "a@fi.uba.ar")?.[5]).toBe("Entregado");
   });
 });
