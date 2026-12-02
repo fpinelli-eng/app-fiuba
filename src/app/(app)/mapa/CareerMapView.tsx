@@ -28,7 +28,8 @@ import {
   type SubjectStatus,
 } from "@/lib/map/model";
 import type { MapData } from "@/lib/map/data";
-import { CBC_CLOSED_W, MAP_TOP, mapGeometry, rowGeometry, shouldRefit } from "@/lib/map/layout";
+import { takenElectives, electiveColumnShape } from "@/lib/map/electives";
+import { CBC_CLOSED_W, COL_GAP, MAP_TOP, mapGeometry, rowGeometry, shouldRefit } from "@/lib/map/layout";
 import { CloseIcon, GradeMarkText, STATE_ICON_LABEL, StateIcon, STATE_STYLE } from "./icons";
 import { ExtrasDialog } from "./ExtrasDialog";
 import { HistoryImport } from "./HistoryImport";
@@ -388,16 +389,29 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
 
   // Geometría ----------------------------------------------------------------------
 
-  const rows = Math.max(1, cbcOpen ? cbc.length : 0, ...terms.map((t) => t.items.length));
+  // Electivas que el alumno ya tiene (aprobadas, final pendiente, cursando): columna "Electivas" al
+  // final del mapa, que cuenta para el ancho y el alto como un cuatrimestre más (dos si son muchas).
+  const takenItems = useMemo(
+    () => takenElectives(groups, (s) => states.get(subjectKey(s.id)) ?? "blocked").map((s) => items.get(subjectKey(s.id))!),
+    [groups, states, items],
+  );
+  const baseRows = Math.max(1, cbcOpen ? cbc.length : 0, ...terms.map((t) => t.items.length));
+  const eCol = electiveColumnShape(takenItems.length, baseRows);
+  const rows = Math.max(baseRows, eCol.rows);
   const { nodeH, row, height, scale, compact } = rowGeometry(mapAvailableH, rows);
   // Escalado (solo si ni el alto mínimo entra): el ancho se calcula para el mapa sin escalar.
-  const { nodeW, col, off, width } = mapGeometry(mapAvailable === null ? null : mapAvailable / scale, terms.length, cbcOpen);
+  const { nodeW, col, off, width } = mapGeometry(mapAvailable === null ? null : mapAvailable / scale, terms.length + eCol.cols, cbcOpen);
+  const eColX = (terms.length + 1) * col - off;
   const move = mapAnimate ? MOVE : "transition-opacity";
   // La tarjeta mide lo que el mapa (sin desplazamiento vertical adentro: la página es la que baja).
   const cardH = Math.ceil(height * scale) + MAP_PAD_Y + scrollbarH;
   const positions = new Map<string, { x: number; y: number }>();
   if (cbcOpen) cbc.forEach((it, r) => positions.set(it.key, { x: 0, y: TOP + r * row }));
   terms.forEach((t, j) => t.items.forEach((it, r) => positions.set(it.key, { x: (j + 1) * col - off, y: TOP + r * row })));
+  // Con dos subcolumnas se llena primero la de la izquierda, de arriba abajo (sigue el orden por estado).
+  takenItems.forEach((it, i) =>
+    positions.set(it.key, { x: eColX + Math.floor(i / eCol.rows) * col, y: TOP + (i % eCol.rows) * row }),
+  );
 
   const cbcKeys = new Set(cbc.map((i) => i.key));
   const cbcRelated = !firstLoad && [...related.needs].some((k) => cbcKeys.has(k));
@@ -413,6 +427,9 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
 
   const selPos = sel ? positions.get(sel) : undefined;
   const selIsElective = selSubject ? selSubject.kind === "elective" || selSubject.kind === "orientation" : false;
+  // Una electiva de la columna abre la ficha al lado de su tarjeta, como las obligatorias; las demás,
+  // junto al panel.
+  const selInMap = selPos !== undefined;
 
   // Electivas
   const passes = (s: Subject) => filter === "all" || states.get(subjectKey(s.id)) === filter;
@@ -642,6 +659,20 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
                 {t.level}.º cuatr.
               </div>
             ))}
+            {eCol.cols > 0 && (
+              <>
+                <div
+                  className={`absolute top-0 bottom-0 rounded-xl ${move} ${terms.length % 2 ? "bg-map-col-alt" : "bg-surface"}`}
+                  style={{ left: eColX - 5, width: eCol.cols * col }}
+                />
+                <div
+                  className={`absolute top-1.5 text-center text-xs font-semibold text-muted ${move}`}
+                  style={{ left: eColX, width: eCol.cols * col - COL_GAP }}
+                >
+                  Electivas
+                </div>
+              </>
+            )}
 
             {/* CBC: abierto o compactado */}
             {cbcOpen ? (
@@ -705,7 +736,7 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
               );
             })}
 
-            {selItem && selPos && !selIsElective && (
+            {selItem && selPos && (
               <Popover x={selPos.x} y={selPos.y} nodeW={nodeW} containerWidth={width} containerHeight={height}>
                 <SubjectCard
                   item={selItem}
@@ -770,7 +801,7 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
                   aria-controls="panel-electivas"
                   aria-label="Plegar el panel de electivas"
                   onClick={() => {
-                    if (selIsElective) close();
+                    if (selIsElective && !selInMap) close();
                     saveElectivesOpen(false);
                   }}
                   className="-mr-1.5 grid size-7 place-items-center self-center rounded-md text-base leading-none text-muted hover:bg-lavender hover:text-lavender-ink"
@@ -854,8 +885,8 @@ export function CareerMapView({ userId, data, firstLoad }: Props) {
           </aside>
         )}
 
-        {selItem && selIsElective && (
-          <div data-map-keep className="absolute right-[288px] bottom-4 z-40">
+        {selItem && selIsElective && !selInMap && (
+          <div data-map-keep className={`absolute bottom-4 z-40 ${electivesOpen ? "right-[288px]" : "right-[68px]"}`}>
             <SubjectCard
               item={selItem}
               progress={progress}
