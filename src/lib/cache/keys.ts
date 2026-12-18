@@ -87,6 +87,8 @@ export const SPEC = {
     tags: [TAG.exams, examsTag(planId)],
     revalidate: HOUR,
   }),
+  /** "Período de Clases" rows of the latest academic calendar, with their confirmed dates (Inicio). */
+  classPeriods: (): CacheSpec => ({ key: [VERSION, "class-periods"], tags: [TAG.calendar], revalidate: HOUR }),
   /** Avisos, FIUBA news and important dates of Novedades (the same for every plan). */
   newsPage: (today: string): CacheSpec => ({
     key: [VERSION, "news-page", need(today, "date")],

@@ -3,6 +3,9 @@ import { getCurrentTermRow, getSharedPlan } from "@/lib/cache/catalog";
 import { normalizeText, type Subject } from "@/lib/map/model";
 import { titleCase } from "@/lib/plan/format";
 import { campusQuery, withCampus } from "@/lib/campus/infer";
+import { getClassPeriods } from "@/lib/news/data";
+import { buenosAiresDate } from "@/lib/news/model";
+import { classesEnd, classesOver } from "./term-end";
 
 // The student's courses of the current term, for the home calendar (prototype 04-inicio).
 // They come from user_courses, which "Confirmar mi cursada" fills in the Plan.
@@ -33,6 +36,8 @@ export interface HomeCourses {
   /** "2C 2026" */
   term: string;
   courses: HomeCourse[];
+  /** The classes of the term are over (academic calendar): no courses, whatever the student confirmed. */
+  ended?: boolean;
 }
 
 type Row = {
@@ -60,11 +65,17 @@ type Row = {
 
 const CAMPUS = new Set(["PC", "LH", "CU"]);
 
-/** null when there is no current term or the student did not enroll in anything this term. */
+/**
+ * null when there is no current term or the student did not enroll in anything this term. Once
+ * the classes of the term are over (academic calendar), no courses and ended: true, without
+ * reading the student's courses (they stay saved: the pending reviews come from them).
+ */
 export async function getHomeCourses(userId: string, planId: string, subjects: Subject[]): Promise<HomeCourses | null> {
-  // Term and SIU codes come from the shared cache (src/lib/cache/); the student's courses do not.
-  const [term, plan] = await Promise.all([getCurrentTermRow(), getSharedPlan(planId)]);
+  // Term, SIU codes and the calendar come from the shared cache (src/lib/cache/); the student's courses do not.
+  const [term, plan, periods] = await Promise.all([getCurrentTermRow(), getSharedPlan(planId), getClassPeriods()]);
   if (!term) return null;
+  const label = `${term.half}C ${term.year}`;
+  if (classesOver(classesEnd(term, periods), buenosAiresDate())) return { term: label, courses: [], ended: true };
 
   const supabase = await createClient();
   const taken = await supabase
@@ -109,5 +120,5 @@ export async function getHomeCourses(userId: string, planId: string, subjects: S
     .sort((a, b) => a.subject.localeCompare(b.subject, "es"));
 
   if (!courses.length) return null;
-  return { term: `${term.half}C ${term.year}`, courses };
+  return { term: label, courses };
 }
