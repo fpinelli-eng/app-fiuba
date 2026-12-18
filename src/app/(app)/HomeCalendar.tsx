@@ -36,7 +36,9 @@ export function HomeCalendar({ data, action, enrolled = true }: { data: HomeCour
         {action}
       </div>
 
-      {!enrolled ? (
+      {data.ended ? (
+        <p className="pb-3 text-muted md:order-last md:pt-4 md:pb-0">Terminaron las clases del {data.term}.</p>
+      ) : !enrolled ? (
         <p className="pb-3 text-muted md:order-last md:pt-4 md:pb-0">Tus horarios aparecen acá cuando confirmás tu cursada en el Plan.</p>
       ) : (
         upcoming.length === 0 && week.asyncClasses.length === 0 && <p className="pb-3 text-muted md:order-last md:pt-4 md:pb-0">Sin clases presenciales esta semana.</p>

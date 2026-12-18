@@ -14,6 +14,7 @@ import {
   type FiubaNewsItem,
   type NewsItem,
 } from "./model";
+import { CLASSES_TITLE, type ClassPeriod } from "@/lib/home/term-end";
 
 // Server-only queries of the Novedades section. The database only lets FIUBA accounts read.
 
@@ -137,6 +138,31 @@ export const getNewsPage = cache(async (): Promise<{ today: string; news: NewsIt
     return { today, news, fiuba, events: importantDates(events, confirmations) };
   });
 });
+
+/**
+ * The "Período de Clases" rows of the latest calendar, each with its real dates when the
+ * Secretaría confirmed them (a confirmation that replaces it, or a new one with the same title).
+ * The same for everyone: shared cache, revalidated when an admin confirms a date.
+ */
+export const getClassPeriods = cache(async (): Promise<ClassPeriod[]> =>
+  sharedRead(SPEC.classPeriods(), async (db) => {
+    const calendar = await latestCalendar(db);
+    if (!calendar) return [];
+    const [rows, confirmations] = await Promise.all([
+      db.from("academic_events").select("id, starts_on, ends_on").eq("calendar", calendar).eq("title", CLASSES_TITLE),
+      getConfirmations(calendar, db),
+    ]);
+    if (rows.error) throw new Error(`academic_events: ${rows.error.message}`);
+    const ids = new Set(rows.data.map((r) => r.id as number));
+    const replaced = new Set(confirmations.flatMap((c) => (c.replaces !== null && ids.has(c.replaces) ? [c.replaces] : [])));
+    return [
+      ...rows.data.filter((r) => !replaced.has(r.id as number)).map((r) => ({ startsOn: r.starts_on as string, endsOn: r.ends_on as string })),
+      ...confirmations
+        .filter((c) => (c.replaces !== null && ids.has(c.replaces)) || (c.replaces === null && c.title === CLASSES_TITLE))
+        .map((c) => ({ startsOn: c.startsOn, endsOn: c.endsOn })),
+    ];
+  }),
+);
 
 /** For the admin form: the important rows of the latest calendar that are not over, to confirm. */
 export async function getDatesToConfirm(): Promise<{ calendar: string | null; events: AcademicEvent[]; confirmations: DateConfirmation[] }> {
