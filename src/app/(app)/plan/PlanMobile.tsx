@@ -75,7 +75,8 @@ export function PlanMobile({
   onClear: () => void;
   /** Subjects of the confirmed cursada (0 if not confirmed yet). */
   cursadaCount: number;
-  onConfirm: () => void;
+  /** null once the term's classes are over: the cursada can no longer be confirmed. */
+  onConfirm: (() => void) | null;
   /** The student's own activities (ayudantía, trabajo), in both options. */
   activities: PlanActivity[];
   /** Absent while the table is not in the database yet: no "Agregar actividad". */
@@ -171,7 +172,9 @@ export function PlanMobile({
               {analysis.asyncMinutes > 0 && ` + ${formatHours(analysis.asyncMinutes)} asinc.`}
             </div>
           </div>
-          {cursadaCount > 0 ? (
+          {!onConfirm ? (
+            <span className="flex-none rounded-[10px] border border-line px-3 py-2 text-[13px] text-muted">Clases terminadas</span>
+          ) : cursadaCount > 0 ? (
             <button
               onClick={onConfirm}
               aria-haspopup="dialog"

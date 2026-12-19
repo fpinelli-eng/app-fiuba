@@ -10,6 +10,9 @@ import { previewImport } from "@/lib/admin/offer-import";
 import { NOT_YET } from "@/lib/offer/data";
 import { offerPreviewProblem, offerTextProblem } from "@/lib/offer/check";
 import { submissionRefusal, submissionSummary } from "@/lib/offer/submission";
+import { getClassPeriods } from "@/lib/news/data";
+import { buenosAiresDate } from "@/lib/news/model";
+import { classesEnd, classesOver } from "@/lib/home/term-end";
 
 export type SaveResult = { error: string | null };
 
@@ -48,8 +51,13 @@ export async function confirmCourses(entries: Entry[], droppedSubjects: string[]
   if (ids.length > 40 || ids.some((id) => !Number.isInteger(id) || id <= 0)) return { error: "Cursos inválidos." };
 
   const supabase = await createClient();
-  const term = await supabase.from("terms").select("id").eq("is_current", true).maybeSingle();
+  const term = await supabase.from("terms").select("id, year, half").eq("is_current", true).maybeSingle();
   if (term.error || !term.data) return { error: "No hay un cuatrimestre abierto." };
+  // Once the classes are over, confirming would open the term's reviews and lock the Plan.
+  const t = { year: term.data.year as number, half: term.data.half as number };
+  if (classesOver(classesEnd(t, await getClassPeriods()), buenosAiresDate())) {
+    return { error: `Terminaron las clases del ${t.half}C ${t.year}: ya no se puede confirmar la cursada.` };
+  }
 
   // This term's courses the student had marked before.
   const current = await supabase
