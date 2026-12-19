@@ -11,6 +11,9 @@ import { fromRow, type ActivityRow, type PlanActivity } from "./activities";
 import { shortTeacherList, surname } from "./format";
 import { eligibilityOf, type Eligibility } from "./offer";
 import type { ClassBlock, CourseOption, WeekDay } from "./options";
+import { getClassPeriods } from "@/lib/news/data";
+import { buenosAiresDate } from "@/lib/news/model";
+import { classesEnd, classesOver } from "@/lib/home/term-end";
 
 // Data of the semester plan (prototype 07-plan): this term's whole offer for the student's plan,
 // each subject marked with whether they can take it, with review scores and the saved
@@ -61,6 +64,12 @@ export interface PlanData {
    * submission, if any. Absent when there is an offer or no term.
    */
   noOffer?: { submission: MySubmission | null };
+  /**
+   * The term's classes are over (academic calendar): the Plan still shows the offer, to look at
+   * and play with, but the cursada can no longer be confirmed (it would open its reviews and
+   * lock the Plan right away).
+   */
+  ended?: boolean;
 }
 
 const DAYS: WeekDay[] = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -130,10 +139,16 @@ export async function getPlanData(userId: string, planId: string): Promise<PlanD
   const supabase = await createClient();
   // The plan, the term, the offer and the scores come from the shared cache (src/lib/cache/);
   // choices, courses taken and activities are the student's.
-  const [map, plan, termRow] = await Promise.all([getMapData(userId, planId), getSharedPlan(planId), getCurrentTermRow()]);
+  const [map, plan, termRow, periods] = await Promise.all([
+    getMapData(userId, planId),
+    getSharedPlan(planId),
+    getCurrentTermRow(),
+    getClassPeriods(),
+  ]);
   const career = `${map.careerName.replace(/^Ingeniería /, "Ing. ")} · Plan ${map.year}`;
   if (!termRow) return empty(null, career);
   const term = { id: termRow.id, label: `${termRow.half}C ${termRow.year}` };
+  const ended = classesOver(classesEnd(termRow, periods), buenosAiresDate());
 
   const careerMap = new CareerMap(map.subjects, map.requirements);
   const progress = progressFrom(map.progress);
@@ -235,5 +250,5 @@ export async function getPlanData(userId: string, planId: string): Promise<PlanD
     if (subject && !saved[option].some((e) => e.subject === subject)) saved[option].push({ subject, course });
   }
 
-  return { term: term.label, career, subjects, saved, enrolled: taken.data.map((t) => String(t.offering_id)), activities };
+  return { term: term.label, career, subjects, saved, enrolled: taken.data.map((t) => String(t.offering_id)), activities, ended };
 }

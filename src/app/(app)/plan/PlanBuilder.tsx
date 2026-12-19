@@ -261,7 +261,12 @@ export function PlanBuilder({ data }: { data: PlanData }) {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {cursada.length > 0 ? (
+          {data.ended ? (
+            // Las clases terminaron: confirmar abriría las reseñas y bloquearía el Plan.
+            <span className="inline-flex h-[38px] items-center rounded-[10px] border border-line px-3.5 text-[13.5px] text-muted">
+              Terminaron las clases del {data.term}
+            </span>
+          ) : cursada.length > 0 ? (
             <button
               onClick={openConfirm}
               aria-haspopup="dialog"
@@ -408,7 +413,7 @@ export function PlanBuilder({ data }: { data: PlanData }) {
         onRemove={remove}
         onClear={() => setPlan([])}
         cursadaCount={cursada.length}
-        onConfirm={openConfirm}
+        onConfirm={data.ended ? null : openConfirm}
         activities={mine}
         onAddActivity={addActivity}
         onEditActivity={editActivity}
