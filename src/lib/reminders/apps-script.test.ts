@@ -596,7 +596,7 @@ describe("examsDispatchDue_ (exam dates started from the sheet)", () => {
 });
 
 describe("brevoStatus_ (what Brevo says about today's mails)", () => {
-  const events = [
+  const events: Record<string, string>[] = [
     { email: "Ana@fi.uba.ar", event: "requests" },
     { email: "ana@fi.uba.ar", event: "delivered" },
     { email: "ana@fi.uba.ar", event: "opened" },
