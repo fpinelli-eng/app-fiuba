@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { shortTeacherList, surname, titleCase } from "@/lib/plan/format";
 import { termLabel } from "@/lib/reviews/mine";
 import { careersByCourse, type CareerRef } from "./review-careers";
+import { NO_OFFER_SUBJECT } from "./review-subjects";
 
 // Reviews for the admin moderation tab (prototype 13, "Reseñas"). Admins read hidden
 // reviews too (RLS). There is never an author here: it lives in review_authors, which
@@ -86,7 +87,7 @@ export async function getModerationReviews(careerList: CareerRef[]): Promise<Mod
       hidden: r.hidden_at !== null,
       term: termLabel(r.term_id as string),
       createdAt: r.created_at as string,
-      subject: o ? titleCase(o.siu_subject_name) : "Curso sin oferta",
+      subject: o ? titleCase(o.siu_subject_name) : NO_OFFER_SUBJECT,
       course: o ? o.label.split(" · ")[0] : "",
       teachers: o ? shortTeacherList((o.teachers ?? []).map((t) => surname(t.nombre, []))) : "",
       careers: careersOf.get(r.course_id as number) ?? [],
