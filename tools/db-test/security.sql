@@ -216,7 +216,7 @@ insert into public.user_extra_credits (name, credits) values ('FIUBATÓN 2025', 
 select test.ok((select count(*) from public.user_extra_credits where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 1, 'student adds extra credits');
 select test.fails($$insert into public.user_extra_credits (user_id, name, credits) values ('bbbbbbbb-0000-0000-0000-000000000002', 'x', 2)$$, 'extra credits for another student');
 select test.fails($$select * from public.admin_users()$$, 'student lists the users');
-select test.fails($select public.admin_review_authors()$, 'student counts the review authors');
+select test.fails($$select public.admin_review_authors()$$, 'student counts the review authors');
 select test.fails('select * from public.admin_review_careers()', 'student reads the careers of the reviews');
 select test.fails($$select public.admin_uso()$$, 'student reads the usage');
 select public.touch_last_seen();
