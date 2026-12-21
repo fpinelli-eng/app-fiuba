@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/onest";
 import "@fontsource-variable/unbounded";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 import { APP_NAME } from "@/lib/app";
 import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 import { themeScript } from "@/lib/theme";
@@ -31,7 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="theme-color" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
