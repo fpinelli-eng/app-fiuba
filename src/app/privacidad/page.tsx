@@ -62,8 +62,12 @@ export default function PrivacidadPage() {
             <b>Mientras tenés la app abierta:</b> para que los administradores vean cuántas personas la están usando en ese momento y de qué carrera, tu navegador avisa que está en
             línea con un código al azar guardado en él, sin tu nombre, tu mail ni tu cuenta. No queda guardado: deja de contar cuando escondés o cerrás la pestaña.
           </li>
+          <li>
+            <b>Estadísticas de visitas:</b> Vercel Web Analytics cuenta, sin cookies y sin tu nombre, tu mail ni tu cuenta, qué páginas se visitan, desde qué tipo de
+            dispositivo, navegador y país, y de qué sitio llegaste. Solo vemos totales.
+          </li>
         </ul>
-        <p>No hay publicidad ni herramientas de seguimiento de terceros. No vendemos ni compartimos tus datos.</p>
+        <p>No hay publicidad ni herramientas que te sigan entre sitios. No vendemos ni compartimos tus datos.</p>
       </Section>
 
       <Section title="Reseñas anónimas">
