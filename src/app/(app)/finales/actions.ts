@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getMyReminders, getReminderMailState } from "@/lib/reminders/data";
 import { requestConfirmations } from "@/lib/reminders/instant";
 import { confirmationDue, normalizeReminderEmail, reminderDestination, type ConfirmationNotice, type ReminderMailState } from "@/lib/reminders/mail";
-import { reminderKey, type ExamReminderView, type ReminderKey } from "@/lib/reminders/model";
+import { REMINDERS_MAX, reminderKey, type ExamReminderView, type ReminderKey } from "@/lib/reminders/model";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile, type Account } from "@/lib/session";
 
@@ -26,7 +26,7 @@ export type SaveRemindersResult = {
 
 export type SaveReminderEmailResult = { error: string | null; mail: ReminderMailState | null; confirmation: ConfirmationNotice | null };
 
-const MAX = 50;
+const MAX = REMINDERS_MAX;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
 

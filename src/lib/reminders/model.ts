@@ -18,6 +18,9 @@ export interface ReminderKey {
   date: string;
 }
 
+/** Reminders per student: the database refuses more (exam_reminders_limit(), migration 20261113150000). */
+export const REMINDERS_MAX = 50;
+
 export function reminderKey(k: ReminderKey): string {
   return [k.planId, k.code, k.name, k.kind, k.date].join("\u0000");
 }
