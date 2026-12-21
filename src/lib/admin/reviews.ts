@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { shortTeacherList, surname, titleCase } from "@/lib/plan/format";
 import { termLabel } from "@/lib/reviews/mine";
+import { careersByCourse, type CareerRef } from "./review-careers";
 
 // Reviews for the admin moderation tab (prototype 13, "Reseñas"). Admins read hidden
 // reviews too (RLS). There is never an author here: it lives in review_authors, which
@@ -21,6 +22,8 @@ export interface ModerationReview {
   course: string;
   /** "Vargas, Torlasco" */
   teachers: string;
+  /** Careers whose plans have the subject (ids, e.g. ["industrial", "quimica"]); empty when unknown. */
+  careers: string[];
 }
 
 type OfferingRow = {
@@ -31,16 +34,33 @@ type OfferingRow = {
   teachers: { nombre: string }[] | null;
 };
 
-/** The newest reviews (up to 500), with the subject and teachers of their course. */
-export async function getModerationReviews(): Promise<ModerationReview[]> {
+// Codes of a function that is not in the database yet (Vercel previews share the production
+// database, so the page works before admin_review_careers() is migrated, without careers).
+const NOT_YET = new Set(["42P01", "42883", "PGRST205", "PGRST202"]);
+
+/**
+ * The newest reviews (up to 500), with the subject and teachers of their course and the careers
+ * of its subject. Never the author: admin_review_careers() returns only course and career ids.
+ */
+export async function getModerationReviews(careerList: CareerRef[]): Promise<ModerationReview[]> {
   const supabase = await createClient();
-  const reviews = await supabase
-    .from("reviews")
-    .select("id, course_id, term_id, stars, comment, pinned, hidden_at, created_at")
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(500);
+  const [reviews, careerRows] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select("id, course_id, term_id, stars, comment, pinned, hidden_at, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(500),
+    supabase.rpc("admin_review_careers"),
+  ]);
   if (reviews.error) throw new Error(`reviews: ${reviews.error.message}`);
+  if (careerRows.error && !NOT_YET.has(careerRows.error.code)) {
+    throw new Error(`admin_review_careers: ${careerRows.error.message}`);
+  }
+  const careersOf = careersByCourse(
+    careerRows.error ? [] : (careerRows.data as { course_id: number; career_id: string }[]),
+    careerList,
+  );
 
   const courseIds = [...new Set(reviews.data.map((r) => r.course_id as number))];
   const offerings = courseIds.length
@@ -69,6 +89,7 @@ export async function getModerationReviews(): Promise<ModerationReview[]> {
       subject: o ? titleCase(o.siu_subject_name) : "Curso sin oferta",
       course: o ? o.label.split(" · ")[0] : "",
       teachers: o ? shortTeacherList((o.teachers ?? []).map((t) => surname(t.nombre, []))) : "",
+      careers: careersOf.get(r.course_id as number) ?? [],
     };
   });
 }
