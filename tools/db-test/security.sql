@@ -48,7 +48,7 @@ values
 insert into public.offering_blocks (offering_id, weekday, starts_at, ends_at, campus)
 values (1, 1, 540, 660, 'PC'), (2, 2, 540, 660, 'PC');
 insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind, enroll_from, enroll_to, start_time, end_time)
-values ('industrial-2023', 'CB002', 'ÁLGEBRA LINEAL', 'MESA 01', '2026-12-09', 'Regular', '2026-11-30 14:00', '2026-12-07 14:00', '17:00', '20:00');
+values ('industrial-2023', 'CB002', 'ÁLGEBRA LINEAL', 'MESA 01', (current_date + 30), 'Regular', (current_date + 21 + time '14:00'), (current_date + 28 + time '14:00'), '17:00', '20:00');
 insert into public.news (title, body) values ('Inscripción a cursos de verano', 'Del 9 al 14 de noviembre.');
 insert into public.fiuba_news (id, title, url, published_at) values (1, 'La FIUBA lanza la Credencial Estudiantil', 'https://www.fi.uba.ar/noticias/la-fiuba-lanza-la-credencial-estudiantil', '2026-11-02 12:30+00');
 insert into public.historical_reviews (course_id, teacher, term_label, year, stars, comment) values (1, 'Pérez', '2C 2021', 2021, 4, 'Explica muy bien.');
@@ -114,7 +114,7 @@ select test.ok((select count(*) from public.academic_date_confirmations) = 0, 'g
 select test.ok((select count(*) from public.fiuba_news) = 0, 'gmail account reads FIUBA news');
 select test.ok((select count(*) from public.historical_reviews) = 0, 'gmail account reads Dolly opinions');
 select test.ok((select count(*) from public.course_star_counts(array[1::bigint])) = 0, 'gmail account reads course scores');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-09', 'Álgebra Lineal')$$, 'gmail account creates an exam reminder');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal')$$, 'gmail account creates an exam reminder');
 reset role;
 
 -- A student -------------------------------------------------------------------------
@@ -230,7 +230,7 @@ select test.fails($$insert into public.subject_areas (plan_id, name) values ('in
 select test.ok((select count(*) from public.subject_areas) > 0, 'students read the elective areas');
 select test.ok((select count(*) from public.exam_tables) = 1, 'students read exam tables');
 select test.ok((select start_time from public.exam_tables) = '17:00', 'students read exam times');
-select test.fails($$insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind) values ('industrial-2023', 'X', 'X', 'X', '2026-12-01', 'Regular')$$, 'student adds an exam table');
+select test.fails($$insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind) values ('industrial-2023', 'X', 'X', 'X', (current_date + 22), 'Regular')$$, 'student adds an exam table');
 select test.ok((select count(*) from public.exam_imports) = 0, 'student reads exam imports');
 select test.ok((select count(*) from public.academic_events) = 70, 'students read the academic calendar');
 select test.ok((select count(*) from public.news) = 1, 'students read news');
@@ -275,24 +275,24 @@ select test.ok((select count(*) from public.plan_choices) = 1, 'student removes 
 
 -- Exam reminders ("Recordarme" in Finales).
 insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name, start_time, enroll_from, enroll_to)
-values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-09', 'Álgebra Lineal', '17:00', '2026-11-30 14:00', '2026-12-07 14:00');
+values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal', '17:00', (current_date + 21 + time '14:00'), (current_date + 28 + time '14:00'));
 select test.ok((select count(*) from public.exam_reminders) = 1, 'student creates an exam reminder');
 select test.ok((select user_id from public.exam_reminders) = 'aaaaaaaa-0000-0000-0000-000000000001', 'the reminder is hers');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-09', 'Álgebra Lineal')$$, 'student repeats an exam reminder');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 02', 'Regular', '2026-12-09', 'Álgebra Lineal')$$, 'student creates a reminder for a table that does not exist');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('civil-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-09', 'Álgebra Lineal')$$, 'student creates a reminder for another plan');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name, user_id) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-09', 'Álgebra Lineal', 'bbbbbbbb-0000-0000-0000-000000000002')$$, 'student creates a reminder for another student');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name, first_sent_at) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', '2026-12-10', 'Álgebra Lineal', now())$$, 'student creates a reminder already sent');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal')$$, 'student repeats an exam reminder');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 02', 'Regular', (current_date + 30), 'Álgebra Lineal')$$, 'student creates a reminder for a table that does not exist');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('civil-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal')$$, 'student creates a reminder for another plan');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name, user_id) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal', 'bbbbbbbb-0000-0000-0000-000000000002')$$, 'student creates a reminder for another student');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name, first_sent_at) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 31), 'Álgebra Lineal', now())$$, 'student creates a reminder already sent');
 select test.fails($$update public.exam_reminders set first_sent_at = now(), last_sent_at = now()$$, 'student marks a reminder as sent');
-select test.fails($$update public.exam_reminders set exam_date = '2026-12-10'$$, 'student edits a reminder');
+select test.fails($$update public.exam_reminders set exam_date = (current_date + 31)$$, 'student edits a reminder');
 -- At most 50 per student.
 reset role;
 insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind)
-select 'industrial-2023', 'CB002', 'ÁLGEBRA LINEAL', 'LIMITE ' || n, '2026-12-11', 'Regular' from generate_series(1, 50) n;
+select 'industrial-2023', 'CB002', 'ÁLGEBRA LINEAL', 'LIMITE ' || n, (current_date + 32), 'Regular' from generate_series(1, 50) n;
 set role authenticated;
-insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) select 'industrial-2023', 'CB002', 'LIMITE ' || n, 'Regular', '2026-12-11', 'Álgebra Lineal' from generate_series(1, 49) n;
+insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) select 'industrial-2023', 'CB002', 'LIMITE ' || n, 'Regular', (current_date + 32), 'Álgebra Lineal' from generate_series(1, 49) n;
 select test.ok((select count(*) from public.exam_reminders) = 50, 'student creates 50 exam reminders');
-select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'LIMITE 50', 'Regular', '2026-12-11', 'Álgebra Lineal')$$, 'student creates more than 50 exam reminders');
+select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'LIMITE 50', 'Regular', (current_date + 32), 'Álgebra Lineal')$$, 'student creates more than 50 exam reminders');
 delete from public.exam_reminders where table_name like 'LIMITE %';
 select test.ok((select count(*) from public.exam_reminders) = 1, 'student deletes exam reminders');
 reset role;
@@ -414,7 +414,7 @@ delete from public.user_subjects where status = 'in_progress' and user_id = 'aaa
 set role authenticated;
 select test.ok((select count(*) from public.offerings) = 5, 'admin sees hidden offerings');
 select test.ok((select count(*) from public.offering_blocks) = 2, 'admin sees schedules of hidden offerings');
-insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind) values ('industrial-2023', 'CB001', 'ANÁLISIS MATEMÁTICO II', 'MESA 01', '2026-12-10', 'Regular');
+insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind) values ('industrial-2023', 'CB001', 'ANÁLISIS MATEMÁTICO II', 'MESA 01', (current_date + 31), 'Regular');
 insert into public.exam_imports (plan_id, stats) values ('industrial-2023', '{"tables": 2}');
 delete from public.exam_tables where siu_subject_code = 'CB001';
 select test.ok((select count(*) from public.exam_imports) = 1, 'admin manages exam imports');
