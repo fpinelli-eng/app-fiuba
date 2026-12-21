@@ -50,6 +50,7 @@ values (1, 1, 540, 660, 'PC'), (2, 2, 540, 660, 'PC');
 insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind, enroll_from, enroll_to, start_time, end_time)
 values ('industrial-2023', 'CB002', 'ÁLGEBRA LINEAL', 'MESA 01', (current_date + 30), 'Regular', (current_date + 21 + time '14:00'), (current_date + 28 + time '14:00'), '17:00', '20:00');
 insert into public.news (title, body) values ('Inscripción a cursos de verano', 'Del 9 al 14 de noviembre.');
+insert into public.course_ai_summaries (course_id, summary, positives, negatives, review_count) values (1, 'Curso ordenado, con buenas clases prácticas.', array['Clases claras'], array['Parciales largos'], 6);
 insert into public.fiuba_news (id, title, url, published_at) values (1, 'La FIUBA lanza la Credencial Estudiantil', 'https://www.fi.uba.ar/noticias/la-fiuba-lanza-la-credencial-estudiantil', '2026-11-02 12:30+00');
 insert into public.historical_reviews (course_id, teacher, term_label, year, stars, comment) values (1, 'Pérez', '2C 2021', 2021, 4, 'Explica muy bien.');
 
@@ -113,6 +114,7 @@ select test.ok((select count(*) from public.news) = 0, 'gmail account reads news
 select test.ok((select count(*) from public.academic_date_confirmations) = 0, 'gmail account reads confirmed dates');
 select test.ok((select count(*) from public.fiuba_news) = 0, 'gmail account reads FIUBA news');
 select test.ok((select count(*) from public.historical_reviews) = 0, 'gmail account reads Dolly opinions');
+select test.ok((select count(*) from public.course_ai_summaries) = 0, 'gmail account reads course summaries');
 select test.ok((select count(*) from public.course_star_counts(array[1::bigint])) = 0, 'gmail account reads course scores');
 select test.fails($$insert into public.exam_reminders (plan_id, siu_subject_code, table_name, kind, exam_date, subject_name) values ('industrial-2023', 'CB002', 'MESA 01', 'Regular', (current_date + 30), 'Álgebra Lineal')$$, 'gmail account creates an exam reminder');
 reset role;
@@ -235,6 +237,12 @@ select test.ok((select count(*) from public.exam_imports) = 0, 'student reads ex
 select test.ok((select count(*) from public.academic_events) = 70, 'students read the academic calendar');
 select test.ok((select count(*) from public.news) = 1, 'students read news');
 select test.fails($$insert into public.news (title) values ('x')$$, 'student publishes news');
+select test.ok((select count(*) from public.course_ai_summaries) = 1, 'students read course summaries');
+select test.fails($$insert into public.course_ai_summaries (course_id, summary, review_count) values (2, 'Un resumen inventado por un alumno.', 5)$$, 'student writes a course summary');
+update public.course_ai_summaries set summary = 'Un resumen cambiado por un alumno.';
+select test.ok((select summary from public.course_ai_summaries) = 'Curso ordenado, con buenas clases prácticas.', 'student edits a course summary');
+delete from public.course_ai_summaries;  -- RLS: deletes nothing
+select test.ok((select count(*) from public.course_ai_summaries) = 1, 'student deletes a course summary');
 select test.ok((select count(*) from public.fiuba_news) = 1, 'students read FIUBA news');
 select test.fails($$insert into public.fiuba_news (id, title, url, published_at) values (2, 'x', 'https://www.fi.uba.ar/noticias/x', now())$$, 'student adds a FIUBA news item');
 select test.ok((select count(*) from public.historical_reviews) = 1, 'students read Dolly opinions');
@@ -425,6 +433,14 @@ select test.fails($$insert into public.news (title) values ('')$$, 'news with an
 select test.fails($$insert into public.news (title) values (repeat('a', 141))$$, 'news title over 140 characters');
 delete from public.news where title = 'Charla de ingresantes';
 select test.ok((select count(*) from public.news) = 1, 'admin deletes news');
+insert into public.course_ai_summaries (course_id, summary, review_count) values (2, 'Un resumen nuevo de un administrador.', 7)
+  on conflict (course_id) do update set summary = excluded.summary, review_count = excluded.review_count;
+update public.course_ai_summaries set review_count = 8 where course_id = 1;
+select test.ok((select count(*) from public.course_ai_summaries where review_count >= 7) = 2, 'admin uploads course summaries');
+select test.fails($$insert into public.course_ai_summaries (course_id, summary, review_count) values (3, 'corto', 5)$$, 'course summary too short');
+select test.fails($$insert into public.course_ai_summaries (course_id, summary, positives, review_count) values (3, 'Un resumen con demasiados puntos.', array['a','b','c','d','e','f'], 5)$$, 'course summary with more than 5 positives');
+delete from public.course_ai_summaries where course_id = 2;
+select test.ok((select count(*) from public.course_ai_summaries) = 1, 'admin deletes a course summary');
 insert into public.academic_date_confirmations (calendar, title, starts_on, ends_on, note) values ('2026-2027', 'Charla de ingresantes', '2027-03-02', '2027-03-02', 'Mail de la Secretaría del 1/3');
 select test.fails($$insert into public.academic_date_confirmations (calendar, title, starts_on, ends_on, note) values ('2026-2027', 'x', '2027-03-02', '2027-03-01', 'x')$$, 'confirmed date that ends before it starts');
 select test.fails($$insert into public.academic_date_confirmations (calendar, title, starts_on, ends_on, note, replaces) select '2026-2027', 'x', '2026-11-17', '2026-11-18', 'x', replaces from public.academic_date_confirmations where replaces is not null limit 1$$, 'two confirmations of the same calendar date');

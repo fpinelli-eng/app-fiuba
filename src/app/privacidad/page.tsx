@@ -76,6 +76,10 @@ export default function PrivacidadPage() {
           reseña y tu cuenta queda guardada aparte, solo para que no reseñes dos veces el mismo curso y puedas editar la tuya.
         </p>
         <p>Si borrás tu cuenta, esa relación se borra y la reseña queda publicada sin autor. Los administradores pueden eliminar reseñas fuera de lugar o destacarlas.</p>
+        <p>
+          Una o dos veces por cuatrimestre, los comentarios visibles de cada curso (sin autor ni ningún dato tuyo) se resumen con Claude, de Anthropic, para mostrar en la
+          ficha del curso un resumen de lo que destacan y critican los alumnos.
+        </p>
       </Section>
 
       <Section title="Dónde se guardan">
