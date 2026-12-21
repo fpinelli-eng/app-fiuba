@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import type { ModerationReview } from "@/lib/admin/reviews";
+import { careerCounts, careerLabel, filterByCareer, type CareerRef } from "@/lib/admin/review-careers";
 import { setReviewHidden, setReviewPinned } from "./actions";
 
 // Pestaña Reseñas de Administración (prototipo 13): buscar, fijar ("Destacada") y eliminar
-// con deshacer. Los cambios se ven al instante y vuelven atrás si la base no los acepta.
+// con deshacer, y filtrar por carrera (?carrera=industrial). Una materia de varias carreras
+// aparece en cada una. Los cambios se ven al instante y vuelven atrás si la base no los acepta.
 
 type Filter = "todas" | "fijadas" | "eliminadas";
 
@@ -17,9 +19,18 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-export function ReviewModeration({ reviews: initial }: { reviews: ModerationReview[] }) {
+export function ReviewModeration({
+  reviews: initial,
+  careers,
+  initialCareer,
+}: {
+  reviews: ModerationReview[];
+  careers: CareerRef[];
+  initialCareer: string | null;
+}) {
   const [reviews, setReviews] = useState(initial);
   const [filter, setFilter] = useState<Filter>("todas");
+  const [career, setCareer] = useState<string | null>(initialCareer);
   const [query, setQuery] = useState("");
   // Hidden in this visit: shown as "Reseña eliminada · Deshacer" until the page reloads.
   const [justHidden, setJustHidden] = useState<Set<number>>(new Set());
@@ -52,14 +63,27 @@ export function ReviewModeration({ reviews: initial }: { reviews: ModerationRevi
     }
   }
 
+  // Kept in the URL without asking the server again (it survives a reload).
+  function chooseCareer(id: string | null) {
+    setCareer(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("carrera", id);
+    else url.searchParams.delete("carrera");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  const nameOf = new Map(careers.map((c) => [c.id, careerLabel(c.name)]));
   const q = plain(query.trim());
-  const visible = reviews.filter((r) => {
+  // Tab and search first; the career filter goes last so the selector counts what each career would show.
+  const matching = reviews.filter((r) => {
     if (filter === "fijadas" && !(r.pinned && !r.hidden)) return false;
     if (filter === "eliminadas" && !r.hidden) return false;
     if (filter === "todas" && r.hidden && !justHidden.has(r.id)) return false;
     return !q || plain(`${r.subject} ${r.teachers} ${r.comment ?? ""}`).includes(q);
   });
-  const total = reviews.filter((r) => !r.hidden).length;
+  const counts = careerCounts(matching, careers);
+  const visible = filterByCareer(matching, career);
+  const total = filterByCareer(reviews.filter((r) => !r.hidden), career).length;
 
   return (
     <main className="mx-auto flex w-full max-w-[1000px] flex-col gap-4 px-4 pt-6 pb-10 md:px-6 md:pt-8 md:pb-14">
@@ -68,6 +92,7 @@ export function ReviewModeration({ reviews: initial }: { reviews: ModerationRevi
           <h1 className="text-[30px] font-semibold">Reseñas</h1>
           <div className="text-muted">
             {total} {total === 1 ? "reseña publicada" : "reseñas publicadas"}
+            {career && ` en ${nameOf.get(career)}`}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -86,6 +111,22 @@ export function ReviewModeration({ reviews: initial }: { reviews: ModerationRevi
               </button>
             ))}
           </div>
+          <label htmlFor="carrera-resena" className="sr-only">
+            Carrera
+          </label>
+          <select
+            id="carrera-resena"
+            value={career ?? ""}
+            onChange={(e) => chooseCareer(e.target.value || null)}
+            className="h-[42px] w-full rounded-[10px] md:w-auto border border-line-strong bg-surface px-3 text-sm text-ink"
+          >
+            <option value="">Todas las carreras ({counts.all})</option>
+            {careers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {careerLabel(c.name)} ({counts.byCareer.get(c.id) ?? 0})
+              </option>
+            ))}
+          </select>
           <label htmlFor="buscar-resena" className="sr-only">
             Buscar materia, docente o texto
           </label>
@@ -131,6 +172,18 @@ export function ReviewModeration({ reviews: initial }: { reviews: ModerationRevi
                       <span className="ml-2 rounded-full bg-lavender px-2 py-px text-[11.5px] font-semibold text-lavender-ink">Destacada</span>
                     )}
                   </div>
+                  {r.careers.length > 0 && (
+                    <div className="mt-0.5 flex flex-wrap gap-1" aria-label="Carreras">
+                      {r.careers.map((c) => (
+                        <span
+                          key={c}
+                          className={`rounded-full px-2 py-px text-[11.5px] ${c === career ? "bg-lavender font-semibold text-lavender-ink" : "bg-bg text-muted"}`}
+                        >
+                          {nameOf.get(c) ?? c}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="text-[13px] text-muted">
                     <span className="tracking-[1px] text-star" aria-label={`${r.stars} de 5 estrellas`}>
                       {"★".repeat(r.stars)}
