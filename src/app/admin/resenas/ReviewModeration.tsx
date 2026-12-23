@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { ModerationReview } from "@/lib/admin/reviews";
 import { careerCounts, careerLabel, filterByCareer, type CareerRef } from "@/lib/admin/review-careers";
@@ -221,6 +222,9 @@ export function ReviewModeration({
             {total} {total === 1 ? "reseña publicada" : "reseñas publicadas"}
             {career && ` en ${nameOf.get(career)}`}
           </div>
+          <Link href="/admin/resenas/resumenes" className="mt-1 inline-block text-sm text-accent underline">
+            Resúmenes con IA
+          </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex rounded-[10px] border border-line bg-surface p-[3px]">

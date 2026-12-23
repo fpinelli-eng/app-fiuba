@@ -14,10 +14,30 @@ import {
   type ExamTableView,
   type FinalsData,
 } from "@/lib/exams/types";
-import type { ReminderMailState } from "@/lib/reminders/mail";
-import type { ExamReminderView } from "@/lib/reminders/model";
+import type { ConfirmationNotice, ReminderMailState } from "@/lib/reminders/mail";
+import { REMINDERS_MAX, reminderKey, type ExamReminderView } from "@/lib/reminders/model";
+import { formatDayMonth, opensLater, recordarmePromo } from "@/lib/reminders/promo";
+import { saveExamReminders, type ReminderPick, type SaveRemindersResult } from "./actions";
+import { RecordarmeCard, RecordarmeStatus, RemindToggle, saveDismissal, useDismissal } from "./RecordarmePromo";
 import { ConfirmationText } from "./ReminderMail";
 import { RemindersDialog, type SavedNotice } from "./RemindersDialog";
+
+/** "Avisame" on one table: saving, saved (with the line to show) or an error, for that table only. */
+type QuickState =
+  | { key: string; kind: "saving" }
+  | { key: string; kind: "done"; said: string; confirmation: ConfirmationNotice | null }
+  | { key: string; kind: "error"; message: string };
+
+/** What a table row needs for its "Avisame". */
+interface RowRemind {
+  on: boolean;
+  busy: boolean;
+  saving: boolean;
+  day: string;
+  label: string;
+  onToggle: () => void;
+  quick: QuickState | null;
+}
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -114,13 +134,17 @@ function TableRow({
   table,
   now,
   timed,
+  remind,
 }: {
   table: ExamTableView;
   now: string;
   timed: boolean;
+  /** "Avisame", on tables still to open when Recordarme is available. */
+  remind?: RowRemind | null;
 }) {
   const time = formatExamTime(table.startTime, table.endTime);
   const details = tableDetails(table);
+  const quick = remind?.quick;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 md:gap-x-4 md:px-[22px]">
       <span
@@ -138,7 +162,38 @@ function TableRow({
         </span>
         {details && <span className="text-[12.5px] text-muted">{details}</span>}
       </span>
-      <EnrollmentChip table={table} now={now} />
+      {remind ? (
+        <span className="flex flex-wrap items-center gap-2">
+          {/* Con el aviso puesto, "Te avisamos el 24/11" ya dice cuándo abre. */}
+          {!remind.on && <EnrollmentChip table={table} now={now} />}
+          <RemindToggle
+            on={remind.on}
+            saving={remind.saving}
+            disabled={remind.busy}
+            day={remind.day}
+            label={remind.label}
+            onToggle={remind.onToggle}
+          />
+        </span>
+      ) : (
+        <EnrollmentChip table={table} now={now} />
+      )}
+      {/* Lo mismo lo dice la región de estado de la página; acá se ve al lado de la mesa. */}
+      {quick && quick.kind !== "saving" && (quick.kind === "error" || quick.confirmation) && (
+        <p
+          aria-hidden="true"
+          className={`basis-full text-[13px] ${quick.kind === "error" ? "text-danger" : "text-mint-ink"} md:text-right`}
+        >
+          {quick.kind === "error"
+            ? quick.message
+            : quick.confirmation && (
+                <>
+                  Te mandamos un mail de confirmación a{" "}
+                  <b className="font-semibold break-all">{quick.confirmation.to}</b>.
+                </>
+              )}
+        </p>
+      )}
     </div>
   );
 }
@@ -164,8 +219,80 @@ export function FinalsView({
   const [notice, setNotice] = useState<SavedNotice | null>(null);
   const [mail, setMail] = useState<ReminderMailState | null>(reminderMail);
   const remindButton = useRef<HTMLButtonElement>(null);
-  const activeReminders =
-    reminders?.filter((r) => r.planId === data.planId).length ?? 0;
+  const statusButton = useRef<HTMLButtonElement>(null);
+  /** Who opened the dialog, to give the focus back (the card is gone after activating). */
+  const opener = useRef<HTMLElement | null>(null);
+  const [quick, setQuick] = useState<QuickState | null>(null);
+  const dismissal = useDismissal();
+  const { planId } = data;
+  const mine = reminders?.filter((r) => r.planId === planId) ?? [];
+  const savedKeys = new Set(mine.map(reminderKey));
+  const promo = data.loaded
+    ? recordarmePromo({ reminders, planId, pending, now, dismissal })
+    : ({ kind: "none" } as const);
+
+  const openReminders = () => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setNotice(null);
+    setQuick(null);
+    setRemindOpen(true);
+  };
+
+  // "Avisame": the same save as the dialog (the reminders become exactly these), one table more or less.
+  const toggleQuick = async (subject: ExamSubjectView, table: ExamTableView) => {
+    if (reminders === null || quick?.kind === "saving") return;
+    const key = reminderKey({ planId, ...table });
+    const on = !savedKeys.has(key);
+    if (on && reminders.length >= REMINDERS_MAX) {
+      setQuick({
+        key,
+        kind: "error",
+        message: `Ya tenés ${REMINDERS_MAX} recordatorios, el máximo. Sacá alguno en Recordarme para sumar esta mesa.`,
+      });
+      return;
+    }
+    const picks: ReminderPick[] = mine
+      .filter((r) => reminderKey(r) !== key)
+      .map((r) => ({ code: r.code, name: r.name, kind: r.kind, date: r.date, subjectName: r.subjectName }));
+    if (on) {
+      picks.push({ code: table.code, name: table.name, kind: table.kind, date: table.date, subjectName: subject.name });
+    }
+    setNotice(null);
+    setQuick({ key, kind: "saving" });
+    const result = await saveExamReminders(picks).catch(
+      (): SaveRemindersResult => ({ error: "No pudimos guardar el recordatorio. Probá de nuevo.", reminders: null }),
+    );
+    if (result.reminders) setReminders(result.reminders);
+    if (result.error) {
+      setQuick({ key, kind: "error", message: result.error });
+      return;
+    }
+    const day = table.enrollFrom ? formatDayMonth(table.enrollFrom) : "";
+    setQuick({
+      key,
+      kind: "done",
+      said: on
+        ? `Listo: te avisamos por mail el ${day}, cuando abra la inscripción de ${subject.name}.`
+        : `Listo, sacamos el aviso de ${subject.name}.`,
+      confirmation: on ? (result.confirmation ?? null) : null,
+    });
+  };
+
+  /** "Avisame" for a table, when Recordarme is available and its enrollment has not opened yet. */
+  const remindFor = (subject: ExamSubjectView, table: ExamTableView): RowRemind | null => {
+    if (reminders === null || !table.enrollFrom || !opensLater(table, now)) return null;
+    const key = reminderKey({ planId, ...table });
+    const mineQuick = quick?.key === key ? quick : null;
+    return {
+      on: savedKeys.has(key),
+      busy: quick?.kind === "saving",
+      saving: mineQuick?.kind === "saving",
+      day: formatDayMonth(table.enrollFrom),
+      label: `${subject.name}, ${formatExamDay(table.date)}, ${table.name}`,
+      onToggle: () => void toggleQuick(subject, table),
+      quick: mineQuick,
+    };
+  };
 
   const open = pending.flatMap((s) => {
     const table = s.tables.find(
@@ -187,14 +314,20 @@ export function FinalsView({
         <h1 className="text-[26px] font-semibold tracking-[-0.01em] md:text-[32px]">
           Finales
         </h1>
-        {data.loaded && reminders !== null && (
+        {promo.kind === "status" && (
+          <RecordarmeStatus
+            ref={statusButton}
+            count={promo.count}
+            next={promo.next}
+            onEdit={openReminders}
+          />
+        )}
+        {/* Sin tarjeta ni línea de estado (la cerró con "Ahora no", o sus pendientes no tienen mesas por abrir). */}
+        {data.loaded && reminders !== null && promo.kind === "none" && (
           <>
             <button
               ref={remindButton}
-              onClick={() => {
-                setNotice(null);
-                setRemindOpen(true);
-              }}
+              onClick={openReminders}
               aria-haspopup="dialog"
               aria-describedby="recordarme-pista"
               className="flex h-10 items-center rounded-full border border-line-strong bg-surface px-3.5 text-[13.5px] font-semibold whitespace-nowrap text-ink"
@@ -211,21 +344,11 @@ export function FinalsView({
               </span>
               <span className="overflow-hidden motion-safe:animate-[remind-label_5s_ease-in-out_0.5s_both]">
                 <span className="pl-1.5">Recordarme</span>
-                {activeReminders > 0 && (
-                  <span className="text-muted">
-                    {" "}
-                    · {activeReminders}
-                    <span className="sr-only">
-                      {" "}
-                      {activeReminders === 1 ? "mesa" : "mesas"}
-                    </span>
-                  </span>
-                )}
               </span>
             </button>
             <p id="recordarme-pista" className="sr-only">
-              Te mandamos un mail cuando abre y cuando cierra la inscripción a
-              las mesas que elijas.
+              Te mandamos un mail cuando abre la inscripción a las mesas que
+              elijas.
             </p>
           </>
         )}
@@ -233,6 +356,14 @@ export function FinalsView({
 
       {/* Always rendered, out of the flow, so screen readers announce the notice. */}
       <p role="status" className="sr-only">
+        {quick?.kind === "done" && (
+          <>
+            {quick.said}
+            {quick.confirmation &&
+              ` Te mandamos un mail de confirmación a ${quick.confirmation.to}.`}
+          </>
+        )}
+        {quick?.kind === "error" && quick.message}
         {notice?.text}
         {notice?.confirmation && (
           <>
@@ -268,7 +399,13 @@ export function FinalsView({
           }}
           onClose={() => {
             setRemindOpen(false);
-            remindButton.current?.focus();
+            // After the re-render: the card goes away once there are reminders.
+            requestAnimationFrame(() => {
+              const back = opener.current?.isConnected
+                ? opener.current
+                : (statusButton.current ?? remindButton.current);
+              back?.focus();
+            });
           }}
         />
       )}
@@ -365,6 +502,19 @@ export function FinalsView({
                 : "Ninguna materia con mesas coincide con la búsqueda.")}
           </p>
 
+          {/* Recordarme para quien todavía no lo usa: arriba de todo, con la inscripción más próxima de sus pendientes. */}
+          {!searching && promo.kind === "card" && (
+            <RecordarmeCard
+              soonest={promo.soonest}
+              onActivate={openReminders}
+              onDismiss={() => {
+                saveDismissal({ at: now, from: promo.soonest.from });
+                // The "Recordarme" button of the title row takes its place.
+                requestAnimationFrame(() => remindButton.current?.focus());
+              }}
+            />
+          )}
+
           {/* Mientras se busca, los pendientes se hacen a un lado y los resultados quedan bajo el buscador. */}
           {!searching && open.length > 0 && (
             <div className="rounded-[14px] bg-mint px-4 py-3.5 text-mint-ink md:px-[18px]">
@@ -440,6 +590,7 @@ export function FinalsView({
                                   table={t}
                                   now={now}
                                   timed={timed}
+                                  remind={remindFor(s, t)}
                                 />
                               ))
                           )}
@@ -485,7 +636,13 @@ export function FinalsView({
                 </div>
                 <div className="py-1">
                   {s.tables.map((t) => (
-                    <TableRow key={t.id} table={t} now={now} timed={timed} />
+                    <TableRow
+                      key={t.id}
+                      table={t}
+                      now={now}
+                      timed={timed}
+                      remind={remindFor(s, t)}
+                    />
                   ))}
                 </div>
               </section>
