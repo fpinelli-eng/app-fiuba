@@ -19,7 +19,8 @@ Por cada curso de `courses`:
 - Los comentarios de la app (`source: "app"`) y los más nuevos pesan más. Las opiniones de Dolly (`source: "dolly"`) pueden ser de hace años y de otros docentes: sirven como contexto, y si contradicen a las recientes, mandan las recientes.
 - **`summary`:** 1 o 2 oraciones (20 a 600 caracteres), en español rioplatense neutro, en tercera persona ("Los alumnos destacan…", "El curso…"). Sin inventar nada que no esté en los comentarios, sin exagerar y sin opinión propia. Si las opiniones están divididas, decirlo.
 - **`positives` / `negatives`:** hasta 5 puntos cada uno, de 3 a 160 caracteres, frases cortas sin punto final ("Explicaciones claras en la práctica", "Parciales muy largos"). Solo lo que aparece en **varios** comentarios o es muy marcado. Pueden quedar vacíos.
-- **No nombrar** a otros alumnos ni repetir datos personales. Los docentes se nombran solo si los comentarios hablan de ellos (por apellido, como aparecen en `teachers`). Sin insultos ni descalificaciones: se traducen a una crítica concreta.
+- **Un resumen del curso, no de personas: nunca nombrar docentes** (tampoco a alumnos ni datos personales). Lo que un comentario dice de un docente se traduce a un aspecto del curso: "Vargas explica muy bien" → "Teóricas claras"; "el JTP corrige rápido" → "Devoluciones rápidas de los TPs". Lo que es solo sobre la persona ("X es buena onda", "X es insoportable") no entra. Así el resumen sigue sirviendo aunque cambie algún docente (decisión de Francisco, 23/12). Aspectos típicos: teóricas, prácticas, parciales, TPs, material, organización, carga de trabajo, exigencia, correcciones.
+- Sin insultos ni descalificaciones: se traducen a una crítica concreta.
 - **`review_count`:** la cantidad de comentarios que se leyeron (el largo de `comments`).
 
 Formato de salida (un solo JSON):
@@ -29,7 +30,7 @@ Formato de salida (un solo JSON):
   "summaries": [
     {
       "course_id": 123,
-      "summary": "Curso exigente pero bien organizado; la mayoría destaca la práctica y critica la carga de los parciales.",
+      "summary": "Curso exigente pero bien organizado; la mayoría destaca las prácticas y critica la extensión de los parciales.",
       "positives": ["Explicaciones claras en la práctica", "Buen material de estudio"],
       "negatives": ["Parciales muy largos"],
       "review_count": 18

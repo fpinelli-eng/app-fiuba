@@ -5,7 +5,7 @@ import { campusQuery, withCampus, type CampusCode } from "@/lib/campus/infer";
 import type { Campus } from "@/lib/siu/parser";
 import { normalizeText } from "@/lib/map/model";
 import { termLabel } from "./mine";
-import { courseStars, mixComments, type CourseStars, type StarCount } from "./merge";
+import { courseStars, formerTeams, mixComments, type CourseStars, type StarCount } from "./merge";
 import {
   getCurrentTermRow,
   getOfferStarCounts,
@@ -203,6 +203,7 @@ export async function getCourse(courseId: number, planId: string, { allComments 
     catalog.subjects.find((s) => s.courses.some((c) => c.courseId === courseId)) ??
     catalog.subjects.find((s) => normalizeText(s.name) === normalizeText(latest[0].siu_subject_name));
   const own = stars.get(courseId);
+  const former = formerTeams(offerings as OfferingRow[]);
 
   return {
     courseId,
@@ -220,6 +221,7 @@ export async function getCourse(courseId: number, planId: string, { allComments 
         termId: r.term_id as string,
         termLabel: termLabel(r.term_id as string),
         createdAt: r.created_at as string,
+        formerTeam: former.get(r.term_id as string) ?? null,
       })),
       historical.data.map((r) => ({
         id: r.id as number,

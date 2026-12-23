@@ -145,6 +145,10 @@ export default async function CursoPage({ params, searchParams }: PageProps<"/re
                           vía Dolly
                         </a>
                       </span>
+                    ) : c.teacher ? (
+                      <span>
+                        {c.termLabel} <span className="font-normal text-muted">· con {c.teacher}</span>
+                      </span>
                     ) : (
                       c.termLabel
                     )}

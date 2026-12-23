@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseStars, mixComments, termRank, type AppCommentRow, type DollyCommentRow } from "./merge";
+import { courseStars, formerTeams, mixComments, termRank, type AppCommentRow, type DollyCommentRow } from "./merge";
 
 describe("courseStars", () => {
   it("mixes app reviews and Dolly opinions in one score and distribution", () => {
@@ -68,5 +68,29 @@ describe("mixComments", () => {
     const [a, d] = mixComments([app(5, "2026-2C", "2026-11-01T00:00:00Z")], [dolly(5, "2C 2022")]);
     expect(a).toMatchObject({ key: "app-5", source: "app", teacher: null, pinned: false });
     expect(d).toMatchObject({ key: "dolly-5", source: "dolly", teacher: "Vargas", termLabel: "2C 2022", pinned: false });
+  });
+});
+
+describe("formerTeams", () => {
+  const o = (term_id: string, ...names: string[]) => ({ term_id, teachers: names.map((nombre) => ({ nombre })) });
+
+  it("marks the terms with a teacher who is no longer in the newest team", () => {
+    const teams = formerTeams([
+      o("2027-1C", "PEREZ JUAN", "LOPEZ ANA"),
+      o("2026-2C", "VARGAS GABRIELA", "LOPEZ ANA"),
+      o("2026-1C", "PEREZ", "LOPEZ"), // public table: surnames only, same team
+    ]);
+    expect([...teams.keys()]).toEqual(["2026-2C"]);
+    expect(teams.get("2026-2C")).toMatch(/Vargas/);
+  });
+
+  it("leaves out the newest term and terms that only lost nobody", () => {
+    expect(formerTeams([o("2027-1C", "PEREZ", "LOPEZ", "DIAZ"), o("2026-2C", "PEREZ", "LOPEZ")]).size).toBe(0);
+    expect(formerTeams([o("2027-1C", "PEREZ")]).size).toBe(0);
+  });
+
+  it("joins the practices of a term and ignores terms without teachers", () => {
+    const teams = formerTeams([o("2027-1C", "PEREZ"), o("2026-2C", "PEREZ"), o("2026-2C", "TORLASCO ANA"), o("2026-1C")]);
+    expect([...teams.keys()]).toEqual(["2026-2C"]);
   });
 });

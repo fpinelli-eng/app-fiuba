@@ -1,4 +1,5 @@
 import type { CourseComment, Score } from "./types";
+import { shortTeacherList, surname } from "../plan/format";
 
 // Pure logic that mixes the app's reviews (public.reviews) with the historical Dolly opinions
 // (public.historical_reviews) at read time: one score per course and one comments list.
@@ -58,6 +59,8 @@ export interface AppCommentRow {
   termId: string;
   termLabel: string;
   createdAt: string;
+  /** The course's team that term when it was not today's ("Vargas, López"): formerTeams(). */
+  formerTeam?: string | null;
 }
 
 export interface DollyCommentRow {
@@ -85,7 +88,7 @@ export function mixComments(app: AppCommentRow[], dolly: DollyCommentRow[]): Cou
         comment: r.comment,
         pinned: r.pinned,
         termLabel: r.termLabel,
-        teacher: null,
+        teacher: r.formerTeam ?? null,
       },
     })),
     ...dolly.map((r) => ({
@@ -111,4 +114,37 @@ export function mixComments(app: AppCommentRow[], dolly: DollyCommentRow[]): Cou
         b.at.localeCompare(a.at),
     )
     .map((i) => i.comment);
+}
+
+/** "VARGAS" (public table) and "VARGAS GABRIELA" (detail) are the same teacher. */
+function sameTeacher(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+}
+
+/**
+ * The terms in which the course had a teacher who is no longer in its newest team, with that
+ * term's team ("Vargas, López +1"): the course page shows it next to the term of those comments,
+ * so a comment naming a teacher who left reads as what it is. Terms with the same team (or one
+ * that only lost someone) are left out: nothing to explain.
+ */
+export function formerTeams(offerings: { term_id: string; teachers: { nombre: string }[] | null }[]): Map<string, string> {
+  const byTerm = new Map<string, string[]>();
+  for (const o of offerings) {
+    const names = byTerm.get(o.term_id) ?? [];
+    for (const t of o.teachers ?? []) {
+      const name = t.nombre.toUpperCase().trim();
+      if (name && !names.includes(name)) names.push(name);
+    }
+    byTerm.set(o.term_id, names);
+  }
+  const terms = [...byTerm.keys()].sort();
+  const latest = byTerm.get(terms.at(-1) ?? "") ?? [];
+  const out = new Map<string, string>();
+  for (const term of terms.slice(0, -1)) {
+    const team = byTerm.get(term)!;
+    if (!team.length || !latest.length) continue;
+    const gone = team.some((t) => !latest.some((l) => sameTeacher(t, l)));
+    if (gone) out.set(term, shortTeacherList(team.map((t) => surname(t, []))));
+  }
+  return out;
 }
