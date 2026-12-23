@@ -41,7 +41,10 @@ export interface CourseComment {
   pinned: boolean;
   /** "2C 2026" */
   termLabel: string;
-  /** Dolly only: the teacher surveyed, as written in Dolly. */
+  /**
+   * Dolly: the teacher surveyed, as written in Dolly. App: the course's team that term, only when
+   * it had a teacher who is no longer there ("Vargas, López").
+   */
   teacher: string | null;
 }
 
