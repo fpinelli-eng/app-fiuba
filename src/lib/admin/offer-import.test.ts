@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { commissionKey, decisionFor, defaultElectiveCredits, detectCourseChanges, offeringKey, previewImport, sameLead, siuDisplayName, termFromPeriodo } from "./offer-import";
+import { commissionKey, decisionFor, defaultElectiveCredits, detectCourseChanges, offeringKey, previewImport, roleKind, sameLead, siuDisplayName, teamOverlap, termFromPeriodo } from "./offer-import";
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf-8");
 // Plan subjects as they would come from the database (ids are made up).
@@ -169,6 +169,51 @@ describe("detectCourseChanges", () => {
     expect(changes[0].candidates.every((c) => c.term === "2C 2026")).toBe(true);
   });
 
+  // With the "detalle" format every teacher comes with a role: professors weigh 3, JTP 2, assistants 1.
+  const withRoles = (list: [string, string][]) => list.map(([nombre, rol]) => ({ nombre, rol }));
+  const roleDraft = (number: string, team: [string, string][]) => ({ ...draft(number, []), teachers: withRoles(team) });
+  const roleBefore = (courseId: number, number: string, team: [string, string][]) => ({ ...before(courseId, number, []), teachers: withRoles(team) });
+  const oldTeam: [string, string][] = [
+    ["VARGAS GABRIELA", "Profesor/a Adjunto/a"],
+    ["LOPEZ ANA", "Jefe/a Trabajos Practicos"],
+    ["DIAZ LUIS", "Jefe/a Trabajos Practicos"],
+    ["TORLASCO ANA", "Ayudante 1ro/a"],
+  ];
+
+  it("suggests a new course when the lead and the JTP change and only an assistant stays", () => {
+    const [c] = detect(
+      [roleDraft("01", [["PEREZ JUAN", "Profesor/a Adjunto/a"], ["GOMEZ EVA", "JTP"], ["TORLASCO ANA", "Ayudante 1ro/a"]])],
+      [roleBefore(10, "01", oldTeam)],
+    );
+    expect(c.suggestion).toEqual({ kind: "new" });
+    expect(c.reason).toBe("Cambió el titular: antes Vargas · siguen 1 ayudante de 4 docentes");
+    expect(c.candidates.map((x) => x.courseId)).toEqual([10]);
+  });
+
+  it("suggests the same course when the lead changes but the JTP stay", () => {
+    const [c] = detect(
+      [roleDraft("01", [["PEREZ JUAN", "Profesor/a Adjunto/a"], ["LOPEZ ANA", "Jefe/a Trabajos Practicos"], ["DIAZ LUIS", "Jefe/a Trabajos Practicos"]])],
+      [roleBefore(10, "01", oldTeam)],
+    );
+    expect(c.suggestion).toEqual({ kind: "same", courseId: 10 });
+    expect(c.reason).toBe("Cambió el titular: antes Vargas · siguen 2 JTP de 4 docentes");
+  });
+
+  it("follows a team that moved to another number with another lead", () => {
+    const [c] = detect(
+      [roleDraft("09", [["NUEVO JOSE", "Profesor/a Titular/a"], ["LOPEZ ANA", "JTP"], ["DIAZ LUIS", "JTP"], ["TORLASCO ANA", "Ayudante 1ro/a"]])],
+      [roleBefore(10, "01", oldTeam)],
+    );
+    expect(c.suggestion).toEqual({ kind: "same", courseId: 10 });
+    expect(c.reason).toBe("Curso nuevo con el equipo de Curso 1 · siguen 2 JTP y 1 ayudante de 4 docentes");
+  });
+
+  it("keeps the old rule when the earlier offer has no roles (public table)", () => {
+    const [c] = detect([roleDraft("01", [["PEREZ JUAN", "Profesor/a Adjunto/a"], ["TORLASCO ANA", "Ayudante 1ro/a"]])], [before(10, "01", ["VARGAS", "TORLASCO"])]);
+    expect(c.suggestion).toEqual({ kind: "same", courseId: 10 });
+    expect(c.reason).toBe("Cambió el titular: antes Vargas");
+  });
+
   it("uses the admin's decision over the suggestion", () => {
     const changes = detect([draft("01", ["PEREZ"])], [before(10, "01", ["VARGAS"])]);
     expect(decisionFor({ changes }, "CB002|01")).toEqual({ kind: "new" });
@@ -250,5 +295,33 @@ describe("previewImport with texts that used to break the publication", () => {
     expect(keys).toEqual(["TB065|01|A", "TB065|01|B", "TC003|01|"]);
     expect(new Set(keys).size).toBe(keys.length);
     expect(preview.warnings.some((w) => w.startsWith("curso repetido"))).toBe(true);
+  });
+});
+
+describe("teaching roles", () => {
+  it("reads the SIU roles", () => {
+    expect(roleKind("Profesor/a Adjunto/a")).toBe("profesor");
+    expect(roleKind("Profesor/a Titular/a")).toBe("profesor");
+    expect(roleKind("Titular")).toBe("profesor");
+    expect(roleKind("Coordinador/a")).toBe("profesor");
+    expect(roleKind("Jefe/a Trabajos Practicos")).toBe("jtp");
+    expect(roleKind("JTP")).toBe("jtp");
+    expect(roleKind("Ayudante 2do/a ad-honorem")).toBe("ayudante");
+    expect(roleKind("Ayudante de 1ra")).toBe("ayudante");
+    expect(roleKind("")).toBeNull();
+    expect(roleKind(undefined)).toBeNull();
+  });
+
+  it("weighs what stays of the earlier team", () => {
+    const team = [
+      { nombre: "A", rol: "Profesor/a Adjunto/a" },
+      { nombre: "B", rol: "JTP" },
+      { nombre: "C", rol: "Ayudante 1ro/a" },
+      { nombre: "C", rol: "Ayudante 1ro/a" }, // repeated in another practice
+    ];
+    expect(teamOverlap(team, [{ nombre: "A", rol: "Profesor/a Adjunto/a" }])).toMatchObject({ known: true, share: 0.5, kept: "1 profesor", before: 3 });
+    expect(teamOverlap(team, [{ nombre: "C", rol: "Ayudante 1ro/a" }]).share).toBeCloseTo(1 / 6);
+    expect(teamOverlap(team, [{ nombre: "Z", rol: "JTP" }])).toMatchObject({ share: 0, kept: "ninguno" });
+    expect(teamOverlap([{ nombre: "A" }], [{ nombre: "A" }]).known).toBe(false);
   });
 });

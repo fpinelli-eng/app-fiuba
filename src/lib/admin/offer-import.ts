@@ -79,7 +79,8 @@ export interface PreviousOffering {
   siuCode: string;
   courseNumber: string | null;
   label: string;
-  teachers: { nombre: string }[] | null;
+  /** With their role when the offer was loaded in the "detalle" format ("Jefe/a Trabajos Practicos"). */
+  teachers: { nombre: string; rol?: string }[] | null;
 }
 
 /** Same row of `offerings` across publications: subject, course number and practice. */
@@ -250,6 +251,82 @@ function shareTeacher(a: string[], b: string[]): boolean {
   return a.some((x) => b.some((y) => sameLead(x, y)));
 }
 
+/** Teaching role, from the SIU's "rol" ("Profesor/a Adjunto/a", "JTP", "Ayudante 1ro/a"…). */
+export type RoleKind = "profesor" | "jtp" | "ayudante";
+
+export function roleKind(rol: string | null | undefined): RoleKind | null {
+  const r = (rol ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!r.trim()) return null;
+  if (/jefe|jtp|trabajos practicos/.test(r)) return "jtp";
+  if (/ayudante/.test(r)) return "ayudante";
+  if (/profesor|titular|coordinador|consulto|asociado|adjunto/.test(r)) return "profesor";
+  return null;
+}
+
+/** How much each role weighs in a course's identity: the professors most, the assistants least. */
+export const ROLE_WEIGHT: Record<RoleKind, number> = { profesor: 3, jtp: 2, ayudante: 1 };
+
+interface Member {
+  name: string;
+  kind: RoleKind | null;
+}
+
+/** The teaching team, once per teacher (practices repeat them), with their highest role. */
+function teamOf(teachers: { nombre: string; rol?: string }[]): Member[] {
+  const byName = new Map<string, Member>();
+  for (const t of teachers) {
+    const name = t.nombre.toUpperCase().trim();
+    if (!name) continue;
+    const kind = roleKind(t.rol);
+    const had = byName.get(name);
+    if (!had || (kind && (!had.kind || ROLE_WEIGHT[kind] > ROLE_WEIGHT[had.kind]))) byName.set(name, { name, kind });
+  }
+  return [...byName.values()];
+}
+
+const weightOf = (m: Member) => (m.kind ? ROLE_WEIGHT[m.kind] : 1);
+
+export interface TeamOverlap {
+  /** Both teams came with roles ("detalle" format); without them only the lead can be compared. */
+  known: boolean;
+  /** Share of the earlier team's weight that stays, from 0 to 1. */
+  share: number;
+  /** "2 JTP y 1 ayudante", "ninguno" */
+  kept: string;
+  /** Teachers of the earlier team. */
+  before: number;
+}
+
+/**
+ * How much of an earlier course's team is still in the new one, weighing professors 3, JTP 2 and
+ * assistants 1. Half or more: the same course (a teacher left, or the lead changed but the JTP
+ * stayed). Less: a new course (only an assistant is left).
+ */
+export function teamOverlap(earlier: { nombre: string; rol?: string }[], now: { nombre: string; rol?: string }[]): TeamOverlap {
+  const was = teamOf(earlier);
+  const is = teamOf(now);
+  const known = was.some((m) => m.kind) && is.some((m) => m.kind);
+  const kept = was.filter((m) => is.some((n) => sameLead(m.name, n.name)));
+  const total = was.reduce((n, m) => n + weightOf(m), 0);
+  const share = total ? kept.reduce((n, m) => n + weightOf(m), 0) / total : 0;
+  const count = (kind: RoleKind) => kept.filter((m) => m.kind === kind).length;
+  const parts = [
+    [count("profesor"), "profesor", "profesores"],
+    [count("jtp"), "JTP", "JTP"],
+    [count("ayudante"), "ayudante", "ayudantes"],
+    [kept.filter((m) => !m.kind).length, "docente", "docentes"],
+  ]
+    .filter(([n]) => (n as number) > 0)
+    .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  const keptText = parts.length === 0 ? "ninguno" : parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}`;
+  return { known, share, kept: keptText, before: was.length };
+}
+
+/** At least this share of the earlier team's weight makes it "the same course". */
+export const SAME_COURSE_SHARE = 0.5;
+
+const overlapText = (o: TeamOverlap) => ` · siguen ${o.kept} de ${o.before} ${o.before === 1 ? "docente" : "docentes"}`;
+
 const termName = (termId: string) => {
   const [year, half] = termId.split("-");
   return half && year ? `${half} ${year}` : termId;
@@ -265,9 +342,11 @@ const shortList = (names: string[]) => {
  * "Cursos con cambios" (PRODUCTO.md, section 8). Each commission of the new text is compared
  * with the same subject's commissions in the latest earlier term it was offered:
  * - same number and same lead teacher: the same course, nothing to ask;
- * - same number, another lead: "Cambió el titular" (suggested: same course if they share a teacher);
+ * - same number, another lead: "Cambió el titular" (suggested: same course if half or more of the
+ *   team's weight stays, teamOverlap(); without roles, if they share a teacher);
  * - another number, same lead: "Cambió el número" (suggested: same course);
- * - neither: "Curso nuevo" (suggested: new; earlier courses that share a teacher are offered).
+ * - neither: "Curso nuevo" (suggested: new, unless most of an earlier course's team moved with it;
+ *   earlier courses that share a teacher are offered).
  * Subjects never offered before are not listed: everything is new.
  */
 export function detectCourseChanges(
@@ -277,24 +356,26 @@ export function detectCourseChanges(
   subjectNames: Map<number, string>,
 ): CourseChange[] {
   // One entry per commission: practices share the course, and their teachers add up.
-  const commissions = new Map<string, { first: OfferingDraft; teachers: string[] }>();
+  const commissions = new Map<string, { first: OfferingDraft; teachers: string[]; team: Teacher[] }>();
   for (const d of drafts) {
     const key = commissionKey(d);
-    const c = commissions.get(key) ?? { first: d, teachers: [] };
+    const c = commissions.get(key) ?? { first: d, teachers: [], team: [] };
     c.teachers.push(...upperNames(d.teachers));
+    c.team.push(...d.teachers);
     commissions.set(key, c);
   }
 
   const changes: CourseChange[] = [];
-  for (const [key, { first, teachers }] of commissions) {
+  for (const [key, { first, teachers, team }] of commissions) {
     const earlier = previous.filter((p) => p.siuCode === first.siu_subject_code && p.termId < termId);
     if (!earlier.length) continue;
     const lastTerm = earlier.map((p) => p.termId).sort().at(-1)!;
     // One candidate per course of that term, with the teachers of all its practices.
-    const byCourse = new Map<number, { p: PreviousOffering; teachers: string[] }>();
+    const byCourse = new Map<number, { p: PreviousOffering; teachers: string[]; team: { nombre: string; rol?: string }[] }>();
     for (const p of earlier.filter((p) => p.termId === lastTerm)) {
-      const c = byCourse.get(p.courseId) ?? { p, teachers: [] };
+      const c = byCourse.get(p.courseId) ?? { p, teachers: [], team: [] };
       c.teachers.push(...upperNames(p.teachers));
+      c.team.push(...(p.teachers ?? []));
       byCourse.set(p.courseId, c);
     }
     const courses = [...byCourse.values()];
@@ -319,9 +400,12 @@ export function detectCourseChanges(
     let suggestion: CourseDecision;
     if (sameNumber.length) {
       const was = sameNumber[0];
-      reason = `Cambió el titular: antes ${shortList(was.teachers.slice(0, 1)) || "sin docentes"}`;
+      const overlap = teamOverlap(was.team, team);
+      reason = `Cambió el titular: antes ${shortList(was.teachers.slice(0, 1)) || "sin docentes"}${overlap.known ? overlapText(overlap) : ""}`;
       candidates = unique([was, ...sameLeadCourses, ...sharing]);
-      const pick = shareTeacher(was.teachers, teachers) ? was : sameLeadCourses[0];
+      // With roles, the team decides (only an assistant left: new course); without them, any shared teacher.
+      const stays = overlap.known ? overlap.share >= SAME_COURSE_SHARE : shareTeacher(was.teachers, teachers);
+      const pick = stays ? was : sameLeadCourses[0];
       suggestion = pick ? { kind: "same", courseId: pick.p.courseId } : { kind: "new" };
     } else if (sameLeadCourses.length) {
       const was = sameLeadCourses[0];
@@ -329,9 +413,18 @@ export function detectCourseChanges(
       candidates = unique([was, ...sharing]);
       suggestion = { kind: "same", courseId: was.p.courseId };
     } else {
-      reason = sharing.length ? "Curso nuevo que comparte docentes con uno anterior" : "Curso nuevo";
-      candidates = unique(sharing);
-      suggestion = { kind: "new" };
+      // Another number and another lead: the same course only if most of an earlier team moved with it.
+      const best = sharing
+        .map((c) => ({ c, overlap: teamOverlap(c.team, team) }))
+        .sort((a, b) => b.overlap.share - a.overlap.share)[0];
+      const moved = best && best.overlap.known && best.overlap.share >= SAME_COURSE_SHARE ? best : null;
+      reason = moved
+        ? `Curso nuevo con el equipo de ${moved.c.p.label.split(" · ")[0]}${overlapText(moved.overlap)}`
+        : sharing.length
+          ? "Curso nuevo que comparte docentes con uno anterior"
+          : "Curso nuevo";
+      candidates = unique(moved ? [moved.c, ...sharing] : sharing);
+      suggestion = moved ? { kind: "same", courseId: moved.c.p.courseId } : { kind: "new" };
     }
 
     changes.push({

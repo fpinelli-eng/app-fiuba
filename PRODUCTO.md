@@ -193,7 +193,7 @@ Reseña (curso, cuatrimestre, estrellas 1-5, comentario opcional, fijada sí/no,
 Lo que muestra la oferta real del 2C 2026 (Industrial):
 
 - Cada comisión se llama "CURSO NN - APELLIDO DEL TITULAR". En 32 de 201 cursos hay subcomisiones de práctica que llevan además el apellido del jefe de trabajos prácticos ("CURSO 01A - VARGAS/TORLASCO").
-- **Propuesta:** la identidad estable es *materia + docentes*. Al cargar la oferta, la app empareja sola los cursos que mantienen sus docentes; los dudosos (cambio de docentes, curso nuevo que comparte un docente con uno anterior) se le muestran al administrador con una opción sugerida.
+- **Propuesta:** la identidad estable es *materia + docentes*. Al cargar la oferta, la app empareja sola los cursos que mantienen sus docentes; los dudosos (cambio de docentes, curso nuevo que comparte un docente con uno anterior) se le muestran al administrador con una opción sugerida. La sugerida pesa a los docentes por su cargo (profesor 3, JTP 2, ayudante 1): si sigue la mitad o más del equipo anterior, es el mismo curso (cambió un docente, o el titular pero siguen los JTP); si no (por ejemplo, cambian el titular y los JTP y solo queda un ayudante), es un curso nuevo. Decisión de Francisco, 21/12.
 - Las comisiones "CONDICIONALES" no tienen horario y no se muestran en el plan.
 - Hay 37 comisiones con sufijo "i" ("CURSO 01i") con el mismo horario y docentes que su curso base y un cupo de unos 10 lugares. Se tratan como el mismo curso.
 
