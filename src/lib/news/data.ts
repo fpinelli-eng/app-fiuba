@@ -14,7 +14,7 @@ import {
   type FiubaNewsItem,
   type NewsItem,
 } from "./model";
-import { CLASSES_TITLE, type ClassPeriod } from "@/lib/home/term-end";
+import { CLASSES_TITLE, mergeClassPeriods, type ClassPeriod } from "@/lib/home/term-end";
 
 // Server-only queries of the Novedades section. The database only lets FIUBA accounts read.
 
@@ -140,27 +140,28 @@ export const getNewsPage = cache(async (): Promise<{ today: string; news: NewsIt
 });
 
 /**
- * The "Período de Clases" rows of the latest calendar, each with its real dates when the
- * Secretaría confirmed them (a confirmation that replaces it, or a new one with the same title).
- * The same for everyone: shared cache, revalidated when an admin confirms a date.
+ * The "Período de Clases" rows of every loaded calendar (mergeClassPeriods()), each with its real
+ * dates when the Secretaría confirmed them (a confirmation that replaces it, or a new one with the
+ * same title). The same for everyone: shared cache, revalidated when an admin confirms a date.
  */
 export const getClassPeriods = cache(async (): Promise<ClassPeriod[]> =>
   sharedRead(SPEC.classPeriods(), async (db) => {
-    const calendar = await latestCalendar(db);
-    if (!calendar) return [];
     const [rows, confirmations] = await Promise.all([
-      db.from("academic_events").select("id, starts_on, ends_on").eq("calendar", calendar).eq("title", CLASSES_TITLE),
-      getConfirmations(calendar, db),
+      db.from("academic_events").select("id, calendar, starts_on, ends_on").eq("title", CLASSES_TITLE),
+      db.from("academic_date_confirmations").select("calendar, title, starts_on, ends_on, replaces"),
     ]);
     if (rows.error) throw new Error(`academic_events: ${rows.error.message}`);
+    if (confirmations.error) throw new Error(`academic_date_confirmations: ${confirmations.error.message}`);
     const ids = new Set(rows.data.map((r) => r.id as number));
-    const replaced = new Set(confirmations.flatMap((c) => (c.replaces !== null && ids.has(c.replaces) ? [c.replaces] : [])));
-    return [
-      ...rows.data.filter((r) => !replaced.has(r.id as number)).map((r) => ({ startsOn: r.starts_on as string, endsOn: r.ends_on as string })),
-      ...confirmations
-        .filter((c) => (c.replaces !== null && ids.has(c.replaces)) || (c.replaces === null && c.title === CLASSES_TITLE))
-        .map((c) => ({ startsOn: c.startsOn, endsOn: c.endsOn })),
-    ];
+    const ofClasses = confirmations.data.filter((c) => (c.replaces === null ? c.title === CLASSES_TITLE : ids.has(c.replaces as number)));
+    const replaced = new Set(ofClasses.map((c) => c.replaces as number | null));
+    return mergeClassPeriods(
+      [...rows.data.filter((r) => !replaced.has(r.id as number)), ...ofClasses].map((r) => ({
+        calendar: r.calendar as string,
+        startsOn: r.starts_on as string,
+        endsOn: r.ends_on as string,
+      })),
+    );
   }),
 );
 

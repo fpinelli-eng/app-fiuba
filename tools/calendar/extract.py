@@ -28,7 +28,9 @@ import sys
 
 import pymupdf
 
-# Rows of the ESTUDIANTES block, top to bottom (from the 2026-2027 PDF).
+# Rows of the ESTUDIANTES block, top to bottom (from the 2027-2028 PDF). Rows the PDF only
+# abbreviates keep the full title of the previous calendar ("para el sig. cuatrim." is "para el
+# siguiente cuatrimestre"), so the app and the confirmed dates keep matching them.
 TITLES = [
     "Período de Clases",
     "Evaluaciones Parciales",
@@ -44,13 +46,11 @@ TITLES = [
     "Inscripción para Evaluaciones Integradoras",
     "Admisión de estudiantes del CBC",
     "Período de postulaciones de movilidad académica saliente",
-    "Período de Solicitud de Prórrogas de Asignaturas Vencidas",
-    "Período de Solicitud de Excepciones de Correlatividades",
     "Recepción de otros trámites (para el cuatrimestre siguiente)",
     "Publicación de oferta horaria de cursos de verano",
-    "Inscripción para Cursos de Verano 2027",
+    "Inscripción para Cursos de Verano 2028",
     "Desinscripción de Cursos de Verano",
-    "Inicio de los Cursos de Verano",
+    "Desarrollo de Cursos de Verano 2028",
     "Recepción de trámites de simultaneidad entre carreras de FIUBA",
     "Período para abonar el trámite de convalidación para el siguiente cuatrimestre",
     "Período para mesas de examen especiales",

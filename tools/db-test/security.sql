@@ -82,6 +82,8 @@ select test.ok(
   (select count(*) from public.subjects where plan_id = 'industrial-2023' and kind = 'elective' and area_id is null) = 0,
   'every Industrial 2023 elective has an area');
 select test.ok((select count(*) from public.academic_events where calendar = '2026-2027') = 70, 'academic calendar 2026-2027 has 70 events');
+select test.ok((select count(*) from public.academic_events where calendar = '2027-2028') = 62, 'academic calendar 2027-2028 has 62 events');
+select test.ok((select count(*) from public.academic_date_confirmations where calendar = '2027-2028' and title = 'Inicio de los Cursos de Verano' and starts_on = '2027-01-04' and ends_on = '2027-02-26') = 1, 'the confirmed summer courses of 2027 stay in the newest calendar');
 
 -- Visitors without a session ------------------------------------------------------
 
@@ -234,7 +236,7 @@ select test.ok((select count(*) from public.exam_tables) = 1, 'students read exa
 select test.ok((select start_time from public.exam_tables) = '17:00', 'students read exam times');
 select test.fails($$insert into public.exam_tables (plan_id, siu_subject_code, siu_subject_name, name, exam_date, kind) values ('industrial-2023', 'X', 'X', 'X', (current_date + 22), 'Regular')$$, 'student adds an exam table');
 select test.ok((select count(*) from public.exam_imports) = 0, 'student reads exam imports');
-select test.ok((select count(*) from public.academic_events) = 70, 'students read the academic calendar');
+select test.ok((select count(*) from public.academic_events) = 70 + 62, 'students read the academic calendars');
 select test.ok((select count(*) from public.news) = 1, 'students read news');
 select test.fails($$insert into public.news (title) values ('x')$$, 'student publishes news');
 select test.ok((select count(*) from public.course_ai_summaries) = 1, 'students read course summaries');

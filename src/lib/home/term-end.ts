@@ -11,6 +11,24 @@ export interface ClassPeriod {
 export const CLASSES_TITLE = "Período de Clases";
 
 /**
+ * The class periods of every loaded calendar together. FIUBA publishes the next calendar while the
+ * current term is still the one of the previous calendar, so the older ones still count, but only
+ * for what starts before the newer one does (each PDF ends with the first weeks of the next year,
+ * cut short, and the newer calendar has them whole).
+ */
+export function mergeClassPeriods(rows: (ClassPeriod & { calendar: string })[]): ClassPeriod[] {
+  const calendars = [...new Set(rows.map((r) => r.calendar))].sort().reverse();
+  const out: ClassPeriod[] = [];
+  let before: string | null = null; // first day of classes of the newer calendars
+  for (const calendar of calendars) {
+    const own = rows.filter((r) => r.calendar === calendar && (before === null || r.startsOn < before));
+    out.push(...own.map((r) => ({ startsOn: r.startsOn, endsOn: r.endsOn })));
+    for (const r of own) if (before === null || r.startsOn < before) before = r.startsOn;
+  }
+  return out.sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+}
+
+/**
  * The last day of classes of a term (year and half: 1 = first half, 2 = second half): the period
  * that starts that year in that half (first half: January to June; second half: July to
  * December). With several (the calendar can split one), the last day of all of them. Null when the

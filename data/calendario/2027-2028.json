@@ -1,0 +1,374 @@
+[
+  {
+    "title": "Período de Clases",
+    "starts_on": "2027-03-08",
+    "ends_on": "2027-06-26",
+    "sort": 0
+  },
+  {
+    "title": "Período de Clases",
+    "starts_on": "2027-08-16",
+    "ends_on": "2027-12-04",
+    "sort": 0
+  },
+  {
+    "title": "Período de Clases",
+    "starts_on": "2028-03-06",
+    "ends_on": "2028-04-01",
+    "sort": 0
+  },
+  {
+    "title": "Evaluaciones Parciales",
+    "starts_on": "2027-04-12",
+    "ends_on": "2027-05-15",
+    "sort": 1
+  },
+  {
+    "title": "Evaluaciones Parciales",
+    "starts_on": "2027-09-20",
+    "ends_on": "2027-10-23",
+    "sort": 1
+  },
+  {
+    "title": "Evaluaciones Parciales - 1ra. recuperación",
+    "starts_on": "2027-05-31",
+    "ends_on": "2027-06-19",
+    "sort": 2
+  },
+  {
+    "title": "Evaluaciones Parciales - 1ra. recuperación",
+    "starts_on": "2027-11-08",
+    "ends_on": "2027-11-27",
+    "sort": 2
+  },
+  {
+    "title": "Evaluaciones Parciales - 2da. recuperación",
+    "starts_on": "2027-06-28",
+    "ends_on": "2027-07-03",
+    "sort": 3
+  },
+  {
+    "title": "Evaluaciones Parciales - 2da. recuperación",
+    "starts_on": "2027-12-06",
+    "ends_on": "2027-12-11",
+    "sort": 3
+  },
+  {
+    "title": "Período para completar encuestas estudiantiles",
+    "starts_on": "2027-06-28",
+    "ends_on": "2027-07-31",
+    "sort": 4
+  },
+  {
+    "title": "Período para completar encuestas estudiantiles",
+    "starts_on": "2027-12-06",
+    "ends_on": "2027-12-25",
+    "sort": 4
+  },
+  {
+    "title": "Evaluaciones Integradoras",
+    "starts_on": "2027-02-01",
+    "ends_on": "2027-03-06",
+    "sort": 5
+  },
+  {
+    "title": "Evaluaciones Integradoras",
+    "starts_on": "2027-06-28",
+    "ends_on": "2027-08-14",
+    "sort": 5
+  },
+  {
+    "title": "Evaluaciones Integradoras",
+    "starts_on": "2027-12-06",
+    "ends_on": "2027-12-18",
+    "sort": 5
+  },
+  {
+    "title": "Evaluaciones Integradoras",
+    "starts_on": "2028-02-07",
+    "ends_on": "2028-03-04",
+    "sort": 5
+  },
+  {
+    "title": "Presentación de Certificados de Trabajo / Discapacidad",
+    "starts_on": "2027-02-01",
+    "ends_on": "2027-02-13",
+    "sort": 6
+  },
+  {
+    "title": "Presentación de Certificados de Trabajo / Discapacidad",
+    "starts_on": "2027-06-28",
+    "ends_on": "2027-07-24",
+    "sort": 6
+  },
+  {
+    "title": "Presentación de Certificados de Trabajo / Discapacidad",
+    "starts_on": "2027-11-01",
+    "ends_on": "2027-12-18",
+    "sort": 6
+  },
+  {
+    "title": "Presentación de Certificados de Trabajo / Discapacidad",
+    "starts_on": "2028-01-31",
+    "ends_on": "2028-02-12",
+    "sort": 6
+  },
+  {
+    "title": "Publicación de oferta horaria de asignaturas para cursar",
+    "starts_on": "2027-02-15",
+    "ends_on": "2027-02-20",
+    "sort": 7
+  },
+  {
+    "title": "Publicación de oferta horaria de asignaturas para cursar",
+    "starts_on": "2027-07-26",
+    "ends_on": "2027-07-31",
+    "sort": 7
+  },
+  {
+    "title": "Publicación de oferta horaria de asignaturas para cursar",
+    "starts_on": "2028-02-14",
+    "ends_on": "2028-02-19",
+    "sort": 7
+  },
+  {
+    "title": "Publicación de Prioridades para Inscripción a Asignaturas a Cursar",
+    "starts_on": "2027-02-15",
+    "ends_on": "2027-02-20",
+    "sort": 8
+  },
+  {
+    "title": "Publicación de Prioridades para Inscripción a Asignaturas a Cursar",
+    "starts_on": "2027-07-26",
+    "ends_on": "2027-07-31",
+    "sort": 8
+  },
+  {
+    "title": "Publicación de Prioridades para Inscripción a Asignaturas a Cursar",
+    "starts_on": "2028-02-14",
+    "ends_on": "2028-02-19",
+    "sort": 8
+  },
+  {
+    "title": "Inscripción para Cursar Asignaturas",
+    "starts_on": "2027-02-22",
+    "ends_on": "2027-02-27",
+    "sort": 9
+  },
+  {
+    "title": "Inscripción para Cursar Asignaturas",
+    "starts_on": "2027-08-02",
+    "ends_on": "2027-08-07",
+    "sort": 9
+  },
+  {
+    "title": "Inscripción para Cursar Asignaturas",
+    "starts_on": "2028-02-21",
+    "ends_on": "2028-02-26",
+    "sort": 9
+  },
+  {
+    "title": "Desinscripción de Asignaturas",
+    "starts_on": "2027-03-01",
+    "ends_on": "2027-03-20",
+    "sort": 10
+  },
+  {
+    "title": "Desinscripción de Asignaturas",
+    "starts_on": "2027-08-09",
+    "ends_on": "2027-08-28",
+    "sort": 10
+  },
+  {
+    "title": "Desinscripción de Asignaturas",
+    "starts_on": "2028-02-28",
+    "ends_on": "2028-03-18",
+    "sort": 10
+  },
+  {
+    "title": "Inscripción para Evaluaciones Integradoras",
+    "starts_on": "2027-01-25",
+    "ends_on": "2027-03-06",
+    "sort": 11
+  },
+  {
+    "title": "Inscripción para Evaluaciones Integradoras",
+    "starts_on": "2027-06-14",
+    "ends_on": "2027-08-14",
+    "sort": 11
+  },
+  {
+    "title": "Inscripción para Evaluaciones Integradoras",
+    "starts_on": "2027-11-29",
+    "ends_on": "2027-12-18",
+    "sort": 11
+  },
+  {
+    "title": "Inscripción para Evaluaciones Integradoras",
+    "starts_on": "2028-01-31",
+    "ends_on": "2028-03-04",
+    "sort": 11
+  },
+  {
+    "title": "Admisión de estudiantes del CBC",
+    "starts_on": "2027-02-01",
+    "ends_on": "2027-03-27",
+    "sort": 12
+  },
+  {
+    "title": "Admisión de estudiantes del CBC",
+    "starts_on": "2027-06-28",
+    "ends_on": "2027-09-04",
+    "sort": 12
+  },
+  {
+    "title": "Admisión de estudiantes del CBC",
+    "starts_on": "2027-11-22",
+    "ends_on": "2027-12-18",
+    "sort": 12
+  },
+  {
+    "title": "Admisión de estudiantes del CBC",
+    "starts_on": "2028-01-31",
+    "ends_on": "2028-03-25",
+    "sort": 12
+  },
+  {
+    "title": "Período de postulaciones de movilidad académica saliente",
+    "starts_on": "2027-02-08",
+    "ends_on": "2027-03-13",
+    "sort": 13
+  },
+  {
+    "title": "Período de postulaciones de movilidad académica saliente",
+    "starts_on": "2027-08-09",
+    "ends_on": "2027-09-11",
+    "sort": 13
+  },
+  {
+    "title": "Período de postulaciones de movilidad académica saliente",
+    "starts_on": "2028-01-24",
+    "ends_on": "2028-02-26",
+    "sort": 13
+  },
+  {
+    "title": "Recepción de otros trámites (para el cuatrimestre siguiente)",
+    "starts_on": "2027-02-08",
+    "ends_on": "2027-06-12",
+    "sort": 14
+  },
+  {
+    "title": "Recepción de otros trámites (para el cuatrimestre siguiente)",
+    "starts_on": "2027-08-02",
+    "ends_on": "2027-11-27",
+    "sort": 14
+  },
+  {
+    "title": "Publicación de oferta horaria de cursos de verano",
+    "starts_on": "2027-10-25",
+    "ends_on": "2027-10-30",
+    "sort": 15
+  },
+  {
+    "title": "Inscripción para Cursos de Verano 2028",
+    "starts_on": "2027-11-01",
+    "ends_on": "2027-11-06",
+    "sort": 16
+  },
+  {
+    "title": "Desinscripción de Cursos de Verano",
+    "starts_on": "2027-11-08",
+    "ends_on": "2027-11-27",
+    "sort": 17
+  },
+  {
+    "title": "Desarrollo de Cursos de Verano 2028",
+    "starts_on": "2028-01-03",
+    "ends_on": "2028-02-26",
+    "sort": 18
+  },
+  {
+    "title": "Recepción de trámites de simultaneidad entre carreras de FIUBA",
+    "starts_on": "2027-06-07",
+    "ends_on": "2027-07-10",
+    "sort": 19
+  },
+  {
+    "title": "Recepción de trámites de simultaneidad entre carreras de FIUBA",
+    "starts_on": "2027-08-02",
+    "ends_on": "2027-11-20",
+    "sort": 19
+  },
+  {
+    "title": "Período para abonar el trámite de convalidación para el siguiente cuatrimestre",
+    "starts_on": "2027-02-01",
+    "ends_on": "2027-05-08",
+    "sort": 20
+  },
+  {
+    "title": "Período para abonar el trámite de convalidación para el siguiente cuatrimestre",
+    "starts_on": "2027-08-02",
+    "ends_on": "2027-11-06",
+    "sort": 20
+  },
+  {
+    "title": "Período para abonar el trámite de convalidación para el siguiente cuatrimestre",
+    "starts_on": "2028-02-07",
+    "ends_on": "2028-04-01",
+    "sort": 20
+  },
+  {
+    "title": "Período para mesas de examen especiales",
+    "starts_on": "2027-02-08",
+    "ends_on": "2027-06-19",
+    "sort": 21
+  },
+  {
+    "title": "Período para mesas de examen especiales",
+    "starts_on": "2027-08-16",
+    "ends_on": "2027-11-20",
+    "sort": 21
+  },
+  {
+    "title": "Período para mesas de examen especiales",
+    "starts_on": "2028-02-07",
+    "ends_on": "2028-04-01",
+    "sort": 21
+  },
+  {
+    "title": "Charla de Ingresantes",
+    "starts_on": "2027-03-01",
+    "ends_on": "2027-03-06",
+    "sort": 22
+  },
+  {
+    "title": "Charla de Ingresantes",
+    "starts_on": "2027-08-09",
+    "ends_on": "2027-08-14",
+    "sort": 22
+  },
+  {
+    "title": "Charla de Ingresantes",
+    "starts_on": "2028-02-28",
+    "ends_on": "2028-03-04",
+    "sort": 22
+  },
+  {
+    "title": "Charla de Bienvenida a estudiantes de movilidad académica",
+    "starts_on": "2027-03-01",
+    "ends_on": "2027-03-06",
+    "sort": 23
+  },
+  {
+    "title": "Charla de Bienvenida a estudiantes de movilidad académica",
+    "starts_on": "2027-08-09",
+    "ends_on": "2027-08-14",
+    "sort": 23
+  },
+  {
+    "title": "Charla de Bienvenida a estudiantes de movilidad académica",
+    "starts_on": "2028-02-28",
+    "ends_on": "2028-03-04",
+    "sort": 23
+  }
+]
