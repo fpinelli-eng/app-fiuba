@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classesEnd, classesOver } from "./term-end";
+import { classesEnd, classesOver, mergeClassPeriods } from "./term-end";
 
 // The "Período de Clases" rows of data/calendario/2026-2027.json.
 const periods = [
@@ -34,5 +34,33 @@ describe("classesOver", () => {
 
   it("never without an end date", () => {
     expect(classesOver(null, "2027-01-10")).toBe(false);
+  });
+});
+
+describe("mergeClassPeriods", () => {
+  const old = periods.map((p) => ({ calendar: "2026-2027", ...p }));
+  // The rows of data/calendario/2027-2028.json.
+  const next = [
+    { calendar: "2027-2028", startsOn: "2027-03-08", endsOn: "2027-06-26" },
+    { calendar: "2027-2028", startsOn: "2027-08-16", endsOn: "2027-12-04" },
+    { calendar: "2027-2028", startsOn: "2028-03-06", endsOn: "2028-04-01" },
+  ];
+
+  it("keeps the end of the current term when the next calendar is loaded", () => {
+    const merged = mergeClassPeriods([...next, ...old]);
+    expect(classesEnd({ year: 2026, half: 2 }, merged)).toBe("2026-12-05");
+    expect(classesEnd({ year: 2027, half: 1 }, merged)).toBe("2027-06-26");
+    expect(classesEnd({ year: 2027, half: 2 }, merged)).toBe("2027-12-04");
+  });
+
+  it("drops the cut-short weeks at the end of the older calendar", () => {
+    expect(mergeClassPeriods([...old, ...next]).filter((p) => p.startsOn === "2027-03-08")).toEqual([
+      { startsOn: "2027-03-08", endsOn: "2027-06-26" },
+    ]);
+  });
+
+  it("works with one calendar or none", () => {
+    expect(mergeClassPeriods(old)).toEqual(periods);
+    expect(mergeClassPeriods([])).toEqual([]);
   });
 });
